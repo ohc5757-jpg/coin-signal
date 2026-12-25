@@ -44,6 +44,7 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 .iv-strip{gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .iv-strip .chip.sm{height:29px;padding:0 7px;font-size:11.5px}
 .iv-strip .chip.sm.active{font-weight:800}
+.bb-chip.active{border-color:rgba(167,139,250,.75);background:rgba(139,92,246,.18);color:#c4b5fd}
 .badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
 .badge-red{border-color:rgba(244,63,94,.45);background:var(--red-dim);color:#fb7185}
 .badge-green{border-color:rgba(34,197,94,.45);background:var(--green-dim);color:#4ade80}
@@ -208,11 +209,13 @@ canvas{display:block;width:100%}
         <button class="chip sm" data-iv="15m" type="button">15분봉</button>
         <button class="chip sm" data-iv="30m" type="button">30분봉</button>
         <button class="chip sm active" data-iv="1h" type="button">1시간봉</button>
+        <button class="chip sm" data-iv="4h" type="button">4시간봉</button>
         <button class="chip sm" data-iv="1d" type="button">일봉</button>
       </div>
     </div>
     <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px" id="zoomStrip">
       <span class="sub" id="zoomInfo" style="margin-right:auto">60봉 보기</span>
+      <button class="chip sm bb-chip" id="bbBtn" type="button" aria-pressed="true" title="볼린저 밴드 (20, 2σ) 표시">BB</button>
       <button class="chip sm zbtn" id="zoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
       <button class="chip sm zbtn" id="zoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
       <button class="chip sm zbtn" id="zoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
@@ -226,6 +229,7 @@ canvas{display:block;width:100%}
     <div class="legend-row">
       <span><i class="dot" style="background:#f59e0b"></i>EMA20</span>
       <span><i class="dot" style="background:#38bdf8"></i>EMA60</span>
+      <span id="bbLegend"><i class="dot" style="background:#a78bfa"></i>BB 20, 2σ (상/하)</span>
       <span><i class="dot" style="background:#d8a94c"></i>90일 전고점</span>
       <span><i class="dot" style="background:#22c55e"></i>1차 매수</span>
       <span><i class="dot" style="background:#f43f5e"></i>손절</span>
@@ -353,6 +357,7 @@ const state = {
   warnings: null,
   viewCount: 60,
   viewOffset: 0,
+  bb: lsGet("cbb") !== "0",
 };
 function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const WARN_ICON = {danger:"🚨", warn:"⚠️", info:"ℹ️"};
@@ -387,6 +392,21 @@ function fmtP(v){ if(v==null||isNaN(v)) return "-"; if(Math.abs(v)>=100) return 
 function fmtPct(v){ return (v>0?"+":"")+Number(v).toFixed(2)+"%"; }
 function showErr(m){ const e=document.getElementById("errBox"); e.textContent=m||""; e.style.display=m?"block":"none"; }
 function ema(vals,n){ const k=2/(n+1),out=[vals[0]]; for(let i=1;i<vals.length;i++) out.push(vals[i]*k+out[i-1]*(1-k)); return out; }
+/* 볼린저 밴드: 실제 종가 기준, 기간 20, 모표준편차 × 2 (하이킨 아시 아님) */
+function bollinger(cs, n=20, k=2){
+  const mid = Array(cs.length).fill(null), up = Array(cs.length).fill(null), lo = Array(cs.length).fill(null);
+  let sum = 0, sumSq = 0;
+  for(let i=0;i<cs.length;i++){
+    sum += cs[i]; sumSq += cs[i]*cs[i];
+    if(i >= n){ sum -= cs[i-n]; sumSq -= cs[i-n]*cs[i-n]; }
+    if(i >= n-1){
+      const m = sum/n;
+      const sd = Math.sqrt(Math.max(0, sumSq/n - m*m));
+      mid[i] = m; up[i] = m + k*sd; lo[i] = m - k*sd;
+    }
+  }
+  return {mid, up, lo};
+}
 function rsi(cs,n=14){ if(cs.length<n+1) return cs.map(()=>50); let g=[],l=[]; for(let i=1;i<cs.length;i++){g.push(Math.max(cs[i]-cs[i-1],0)); l.push(Math.max(cs[i-1]-cs[i],0));} let ag=g.slice(0,n).reduce((a,b)=>a+b,0)/n, al=l.slice(0,n).reduce((a,b)=>a+b,0)/n; const out=Array(n).fill(null).concat([al===0?100:100-100/(1+ag/al)]); for(let i=n;i<g.length;i++){ag=(ag*(n-1)+g[i])/n; al=(al*(n-1)+l[i])/n; out.push(al===0?100:100-100/(1+ag/al));} return out; }
 function fngLabel(v){ if(v<=24)return"극단공포"; if(v<=44)return"공포"; if(v<=55)return"중립"; if(v<=75)return"탐욕"; return"극단탐욕"; }
 function fmtDate(ms, iv){ const d=new Date(ms+9*3600*1000); const p=x=>String(x).padStart(2,"0"); return iv==="1d"?`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}`:`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
@@ -479,9 +499,9 @@ async function loadCoin(sym){
   loadLongShort(sym);
   document.getElementById("heroCard").classList.add("loading");
   try{
-    const [dk, hk, m15, m5, m30, t24r] = await Promise.all([
+    const [dk, hk, m15, m5, m30, h4, t24r] = await Promise.all([
       getKlines(sym,"1d",95), getKlines(sym,"1h",120), getKlines(sym,"15m",60),
-      getKlines(sym,"5m",120), getKlines(sym,"30m",120),
+      getKlines(sym,"5m",120), getKlines(sym,"30m",120), getKlines(sym,"4h",120),
       fetch(`${BASE}/api/v3/ticker/24hr?symbol=${sym}`)
     ]);
     if (!t24r.ok) throw new Error("없는 코인이거나 조회 실패");
@@ -522,7 +542,7 @@ async function loadCoin(sym){
     const tp1 = buy1 + risk*2, tp2 = buy1 + risk*3;
     const verdict = r1h>=74?"과열 주의 (추격 금지)":(grp==="C"?"관망 (약세·이탈 경고)":(met>=4&&m15Bull?"1차 분할 진입 검토":"눌림·확인 대기"));
 
-    state.coin = {sym, lastP, pct24, qv24, avg90, vr, vt, ch90, hsLbl, grp, e20, e60, r1h, macd, steps, met, buy1, buy2, tp1, tp2, stop, verdict, dk, hk, m15, m5, m30};
+    state.coin = {sym, lastP, pct24, qv24, avg90, vr, vt, ch90, hsLbl, grp, e20, e60, r1h, macd, steps, met, buy1, buy2, tp1, tp2, stop, verdict, dk, hk, m15, m5, m30, h4};
 
     document.getElementById("asOfText").textContent = `${hk[hk.length-1].d} 기준 · 아이폰 단독 실행`;
     document.getElementById("coinName").textContent = sym.replace("USDT","");
@@ -766,8 +786,8 @@ async function loadCmc(force){
 }
 
 function fmtVol(v){ if(v==null||isNaN(v)) return "-"; if(v>=1e9) return "$"+(v/1e9).toFixed(2)+"B"; if(v>=1e6) return "$"+(v/1e6).toFixed(2)+"M"; if(v>=1e3) return "$"+(v/1e3).toFixed(1)+"K"; return "$"+Number(v).toFixed(2); }
-const IV_LABEL = {"5m":"5분봉","15m":"15분봉","30m":"30분봉","1h":"1시간봉","1d":"일봉"};
-function chartRaw(){ const c=state.coin; const iv=state.interval; if(iv==="5m") return c.m5; if(iv==="15m") return c.m15; if(iv==="30m") return c.m30; if(iv==="1h") return c.hk; return c.dk; }
+const IV_LABEL = {"5m":"5분봉","15m":"15분봉","30m":"30분봉","1h":"1시간봉","4h":"4시간봉","1d":"일봉"};
+function chartRaw(){ const c=state.coin; const iv=state.interval; if(iv==="5m") return c.m5; if(iv==="15m") return c.m15; if(iv==="30m") return c.m30; if(iv==="1h") return c.hk; if(iv==="4h") return c.h4; return c.dk; }
 /* 하이킨 아시 변환: 캔들 몸통·꼬리만 HA로 그리고, EMA·RSI·거래량·가격 라벨은 실제 값 사용 */
 function heikinAshi(arr){
   const out = [];
@@ -811,13 +831,15 @@ function drawChart(){
   const raw = chartRaw();
   const haAll = heikinAshi(raw);
   document.getElementById("chartTitle").textContent = `${state.coin.sym.replace("USDT","")} 차트 · ${IV_LABEL[iv]||iv} · HA`;
-  const cs = raw.map(x=>x.c), e20 = ema(cs,20), e60 = ema(cs,60), rr = rsi(cs,14);
+  const cs = raw.map(x=>x.c), e20 = ema(cs,20), e60 = ema(cs,60), rr = rsi(cs,14), bb = bollinger(cs,20,2);
+  const bbOn = !!state.bb;
   const total = raw.length;
   if (!total) return;
   const cv0 = clampView();
   const vc = cv0.vc, vo = Math.round(cv0.vo);
   const end = total - vo, start = end - vc;
   const view = raw.slice(start, end), viewHa = haAll.slice(start, end), v20 = e20.slice(start, end), v60 = e60.slice(start, end), vr = rr.slice(start, end);
+  const vbbU = bb.up.slice(start, end), vbbM = bb.mid.slice(start, end), vbbL = bb.lo.slice(start, end);
   const zi = document.getElementById("zoomInfo");
   if (zi) zi.textContent = `${vc}봉 보기${vo>0?` · +${vo}봉 전`:''}`;
   const dpr = Math.min(window.devicePixelRatio||1,2);
@@ -833,9 +855,27 @@ function drawChart(){
   const pL=8,pR=70,pT=14,pB=20,cw=W-pL-pR,ch=H-pT-pB;
   let lo=Math.min(...viewHa.map(b=>b.l)), hi=Math.max(...viewHa.map(b=>b.h));
   [state.coin.ch90,state.coin.buy1,state.coin.stop].forEach(p=>{ if(p>lo*0.85&&p<hi*1.15){lo=Math.min(lo,p);hi=Math.max(hi,p);} });
+  if (bbOn) [vbbU, vbbL].forEach(arr=>arr.forEach(v=>{ if(v!=null && isFinite(v)){ lo=Math.min(lo,v); hi=Math.max(hi,v); } }));
   const rng=Math.max(hi-lo,1e-9), yOf=v=>pT+(1-(v-lo)/rng)*ch, sx=cw/view.length, xOf=i=>pL+i*sx+sx/2;
   ctx.strokeStyle="#192232"; for(let g=0;g<=4;g++){const gy=pT+ch*g/4; ctx.beginPath();ctx.moveTo(pL,gy);ctx.lineTo(W-pR,gy);ctx.stroke(); ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace";ctx.fillText(fmtP(hi-rng*g/4).replace("$",""),W-pR+4,gy+3);}
   [[state.coin.ch90,"#d8a94c","전고"],[state.coin.buy1,"#22c55e","1차"],[state.coin.stop,"#f43f5e","손절"]].forEach(([p,col,lbl])=>{const y=yOf(p); if(y<pT||y>H-pB) return; ctx.save();ctx.strokeStyle=col;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pL,y);ctx.lineTo(W-pR,y);ctx.stroke();ctx.restore(); ctx.fillStyle=col;ctx.fillRect(W-pR+2,y-7,28,14);ctx.fillStyle="#081018";ctx.font="bold 9px sans-serif";ctx.fillText(lbl,W-pR+5,y+3);});
+  if (bbOn) {
+    const bi=[]; for(let i=0;i<view.length;i++) if(vbbU[i]!=null && vbbL[i]!=null && vbbM[i]!=null) bi.push(i);
+    if (bi.length) {
+      ctx.save();
+      const pathOf = arr => { ctx.beginPath(); bi.forEach((i,k)=> k===0 ? ctx.moveTo(xOf(i),yOf(arr[i])) : ctx.lineTo(xOf(i),yOf(arr[i]))); };
+      ctx.beginPath();
+      bi.forEach((i,k)=> k===0 ? ctx.moveTo(xOf(i),yOf(vbbU[i])) : ctx.lineTo(xOf(i),yOf(vbbU[i])));
+      for(let k=bi.length-1;k>=0;k--){ const i=bi[k]; ctx.lineTo(xOf(i),yOf(vbbL[i])); }
+      ctx.closePath(); ctx.fillStyle="rgba(139,92,246,.07)"; ctx.fill();
+      ctx.lineWidth=1; ctx.strokeStyle="rgba(167,139,250,.62)"; ctx.setLineDash([4,3]);
+      pathOf(vbbU); ctx.stroke();
+      pathOf(vbbL); ctx.stroke();
+      ctx.strokeStyle="rgba(167,139,250,.32)"; ctx.setLineDash([2,3]);
+      pathOf(vbbM); ctx.stroke();
+      ctx.restore();
+    }
+  }
   const bw=Math.max(2,Math.min(8,sx*0.65));
   viewHa.forEach((b,i)=>{const x=xOf(i),col=b.c>=b.o?"#22c55e":"#f43f5e"; ctx.strokeStyle=col;ctx.globalAlpha=b.open?0.55:0.95; ctx.beginPath();ctx.moveTo(x,yOf(b.h));ctx.lineTo(x,yOf(b.l));ctx.stroke(); ctx.fillStyle=col;ctx.fillRect(x-bw/2,Math.min(yOf(b.o),yOf(b.c)),bw,Math.max(1.5,Math.abs(yOf(b.c)-yOf(b.o)))); ctx.globalAlpha=1;});
   [[v20,"#f59e0b"],[v60,"#38bdf8"]].forEach(([arr,col])=>{ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();arr.forEach((v,i)=>i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)));ctx.stroke();});
@@ -852,7 +892,7 @@ function drawChart(){
   rtx.strokeStyle="#f59e0b";rtx.lineWidth=1.4;rtx.beginPath();let st=false;vr.forEach((v,i)=>{if(v==null)return; if(!st){rtx.moveTo(xOf(i),ry(v));st=true;}else rtx.lineTo(xOf(i),ry(v));});rtx.stroke();
   rtx.fillStyle="#8a9bb3";rtx.font="10px sans-serif";rtx.fillText(`RSI 14 (${(vr[vr.length-1]||50).toFixed(1)})`,pL+4,10);
   const tip=document.getElementById("chartTip");
-  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx],hb=viewHa[idx];tip.style.display="block";tip.innerHTML=`${b.d} · HA<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}<br>HA 시 ${fmtP(hb.o)} → 종 ${fmtP(hb.c)}<br>V: ${fmtVol(b.v)}`;};
+  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx],hb=viewHa[idx];tip.style.display="block";const bbTxt=bbOn&&vbbU[idx]!=null?`<br>BB 상 ${fmtP(vbbU[idx])} · 하 ${fmtP(vbbL[idx])}`:"";tip.innerHTML=`${b.d} · HA<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}<br>HA 시 ${fmtP(hb.o)} → 종 ${fmtP(hb.c)}${bbTxt}<br>V: ${fmtVol(b.v)}`;};
   cc.onpointerleave=()=>{tip.style.display="none";};
 }
 
@@ -1190,8 +1230,16 @@ document.getElementById("refreshBtn").onclick = refreshAll;
 document.getElementById("zoomInBtn").onclick = ()=>{ if(!state.coin) return; zoomChart(Math.round((state.viewCount||60)*0.75), 0.5); };
 document.getElementById("zoomOutBtn").onclick = ()=>{ if(!state.coin) return; zoomChart(Math.round((state.viewCount||60)*1.35), 0.5); };
 document.getElementById("zoomResetBtn").onclick = ()=>{ if(!state.coin) return; state.viewCount = 60; state.viewOffset = 0; drawChart(); };
+function applyBbBtn(){
+  const b = document.getElementById("bbBtn"); if(!b) return;
+  b.classList.toggle("active", !!state.bb);
+  b.setAttribute("aria-pressed", state.bb ? "true" : "false");
+  const lg = document.getElementById("bbLegend"); if(lg) lg.style.display = state.bb ? "" : "none";
+}
+document.getElementById("bbBtn").onclick = ()=>{ state.bb = !state.bb; lsSet("cbb", state.bb ? "1" : "0"); applyBbBtn(); drawChart(); };
 window.addEventListener("resize", drawChart);
 
+applyBbBtn();
 renderWatchlist();
 renderFavList();
 loadFng();
