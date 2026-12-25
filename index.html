@@ -74,7 +74,9 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 .safe-card .num{font-size:17px;font-weight:800;font-family:var(--mono);margin-top:3px}
 .safe-card .diff{font-size:11px;font-weight:600;margin-top:1px}
 .safe-card .desc{font-size:10.5px;color:var(--muted);margin-top:3px}
-.chart-wrap{position:relative;width:100%;background:#0b1019;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.chart-wrap{position:relative;width:100%;background:#0b1019;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;cursor:grab}
+.chart-wrap.dragging{cursor:grabbing}
+.zbtn{min-width:38px;height:36px;padding:0 10px;justify-content:center;font-size:16px;font-weight:800;line-height:1}
 canvas{display:block;width:100%}
 .chart-tip{position:absolute;top:8px;left:8px;pointer-events:none;background:rgba(16,23,35,.92);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:11px;font-family:var(--mono);color:var(--text);display:none}
 .legend-row{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--muted);margin-top:6px}
@@ -174,8 +176,15 @@ canvas{display:block;width:100%}
         <button class="chip sm" data-iv="1d" type="button">일봉</button>
       </div>
     </div>
-    <div class="chart-wrap" style="margin-top:10px">
+    <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px" id="zoomStrip">
+      <span class="sub" id="zoomInfo" style="margin-right:auto">60봉 보기</span>
+      <button class="chip sm zbtn" id="zoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
+      <button class="chip sm zbtn" id="zoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
+      <button class="chip sm zbtn" id="zoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
+    </div>
+    <div class="chart-wrap" id="chartWrap" style="margin-top:8px">
       <canvas id="candleCanvas" height="260"></canvas>
+      <canvas id="volCanvas" height="64" style="border-top:1px solid #1a2434"></canvas>
       <canvas id="rsiCanvas" height="80" style="border-top:1px solid #1a2434"></canvas>
       <div class="chart-tip" id="chartTip"></div>
     </div>
@@ -239,6 +248,8 @@ const state = {
   scanFilter: "ALL",
   favs: loadFavs(),
   warnings: null,
+  viewCount: 60,
+  viewOffset: 0,
 };
 function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const WARN_ICON = {danger:"🚨", warn:"⚠️", info:"ℹ️"};
@@ -316,6 +327,7 @@ async function loadFng(){
 async function loadCoin(sym){
   showErr("");
   sym = sym.toUpperCase().trim(); if(!sym.endsWith("USDT")) sym += "USDT";
+  if (sym !== state.code){ state.viewCount = 60; state.viewOffset = 0; }
   state.code = sym;
   if (!state.coins.includes(sym)) state.coins.unshift(sym);
   renderWatchlist();
@@ -404,22 +416,58 @@ function updateSeed(){
   document.getElementById("seedRisk").textContent = `-$${(s*lp).toFixed(1)}`;
 }
 
+function fmtVol(v){ if(v==null||isNaN(v)) return "-"; if(v>=1e9) return "$"+(v/1e9).toFixed(2)+"B"; if(v>=1e6) return "$"+(v/1e6).toFixed(2)+"M"; if(v>=1e3) return "$"+(v/1e3).toFixed(1)+"K"; return "$"+Number(v).toFixed(2); }
+function chartRaw(){ return state.interval==="15m"?state.coin.m15:(state.interval==="1h"?state.coin.hk:state.coin.dk); }
+function clampView(){
+  const total = Math.max(1, chartRaw().length);
+  const minC = Math.min(20, total);
+  const vc = Math.max(minC, Math.min(total, Math.round(state.viewCount||60)));
+  const vo = Math.max(0, Math.min(total - vc, Number(state.viewOffset)||0));
+  state.viewCount = vc; state.viewOffset = vo;
+  return { total, vc, vo };
+}
+function zoomChart(newCount, anchorFrac){
+  if (!state.coin) return;
+  const total = chartRaw().length;
+  if (!total) return;
+  const minC = Math.min(20, total);
+  const vc = Math.max(minC, Math.min(total, Math.round(state.viewCount||60)));
+  const vo = Math.max(0, Math.min(total - vc, Number(state.viewOffset)||0));
+  const start = total - vo - vc;
+  const af = anchorFrac==null ? 0.5 : Math.max(0, Math.min(1, anchorFrac));
+  const anchor = start + af*vc;
+  const nc = Math.max(minC, Math.min(total, Math.round(newCount)));
+  let ns = anchor - af*nc;
+  ns = Math.max(0, Math.min(total - nc, ns));
+  state.viewCount = nc;
+  state.viewOffset = total - nc - ns;
+  drawChart();
+}
+
 function drawChart(){
   if (!state.coin) return;
   const iv = state.interval;
-  const raw = iv==="15m"?state.coin.m15:(iv==="1h"?state.coin.hk:state.coin.dk);
+  const raw = chartRaw();
   document.getElementById("chartTitle").textContent = `${state.coin.sym.replace("USDT","")} 차트 · ${iv==="15m"?"15분봉":(iv==="1h"?"1시간봉":"일봉")}`;
   const cs = raw.map(x=>x.c), e20 = ema(cs,20), e60 = ema(cs,60), rr = rsi(cs,14);
-  const start = Math.max(0, raw.length - 64);
-  const view = raw.slice(start), v20 = e20.slice(start), v60 = e60.slice(start), vr = rr.slice(start);
+  const total = raw.length;
+  if (!total) return;
+  const cv0 = clampView();
+  const vc = cv0.vc, vo = Math.round(cv0.vo);
+  const end = total - vo, start = end - vc;
+  const view = raw.slice(start, end), v20 = e20.slice(start, end), v60 = e60.slice(start, end), vr = rr.slice(start, end);
+  const zi = document.getElementById("zoomInfo");
+  if (zi) zi.textContent = `${vc}봉 보기${vo>0?` · +${vo}봉 전`:''}`;
   const dpr = Math.min(window.devicePixelRatio||1,2);
-  const cc = document.getElementById("candleCanvas"), rc = document.getElementById("rsiCanvas");
-  const W = cc.parentElement.clientWidth||340, H = 260, RH = 80;
+  const cc = document.getElementById("candleCanvas"), vcEl = document.getElementById("volCanvas"), rc = document.getElementById("rsiCanvas");
+  const W = cc.parentElement.clientWidth||340, H = 260, VH = 64, RH = 80;
   cc.width=W*dpr; cc.height=H*dpr; cc.style.height=H+"px";
+  vcEl.width=W*dpr; vcEl.height=VH*dpr; vcEl.style.height=VH+"px";
   rc.width=W*dpr; rc.height=RH*dpr; rc.style.height=RH+"px";
   const ctx=cc.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  const vtx=vcEl.getContext("2d"); vtx.setTransform(dpr,0,0,dpr,0,0);
   const rtx=rc.getContext("2d"); rtx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,W,H); rtx.clearRect(0,0,W,RH);
+  ctx.clearRect(0,0,W,H); vtx.clearRect(0,0,W,VH); rtx.clearRect(0,0,W,RH);
   const pL=8,pR=70,pT=14,pB=20,cw=W-pL-pR,ch=H-pT-pB;
   let lo=Math.min(...view.map(b=>b.l)), hi=Math.max(...view.map(b=>b.h));
   [state.coin.ch90,state.coin.buy1,state.coin.stop].forEach(p=>{ if(p>lo*0.85&&p<hi*1.15){lo=Math.min(lo,p);hi=Math.max(hi,p);} });
@@ -430,14 +478,91 @@ function drawChart(){
   view.forEach((b,i)=>{const x=xOf(i),col=b.c>=b.o?"#22c55e":"#f43f5e"; ctx.strokeStyle=col;ctx.globalAlpha=b.open?0.55:0.95; ctx.beginPath();ctx.moveTo(x,yOf(b.h));ctx.lineTo(x,yOf(b.l));ctx.stroke(); ctx.fillStyle=col;ctx.fillRect(x-bw/2,Math.min(yOf(b.o),yOf(b.c)),bw,Math.max(1.5,Math.abs(yOf(b.c)-yOf(b.o)))); ctx.globalAlpha=1;});
   [[v20,"#f59e0b"],[v60,"#38bdf8"]].forEach(([arr,col])=>{ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();arr.forEach((v,i)=>i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)));ctx.stroke();});
   ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace"; [0,Math.floor(view.length/2),view.length-1].forEach(i=>ctx.fillText(view[i].d,Math.min(W-pR-46,Math.max(pL,xOf(i)-20)),H-5));
+  const vT=8,vB=VH-6,vH=vB-vT;
+  const vmax=Math.max(...view.map(b=>b.v),1e-9);
+  vtx.fillStyle="#6e809a"; vtx.font="9.5px ui-monospace,monospace";
+  vtx.fillText("거래량", pL+2, 10);
+  vtx.fillText(fmtVol(vmax), W-pR+4, 10);
+  vtx.save(); vtx.strokeStyle="#192232"; vtx.setLineDash([3,3]); vtx.beginPath(); vtx.moveTo(pL,vT); vtx.lineTo(W-pR,vT); vtx.stroke(); vtx.restore();
+  view.forEach((b,i)=>{ const x=xOf(i), h=Math.max(1,(b.v/vmax)*vH), col=b.c>=b.o?"#22c55e":"#f43f5e"; vtx.globalAlpha=b.open?0.4:0.85; vtx.fillStyle=col; vtx.fillRect(x-bw/2, vB-h, bw, h); vtx.globalAlpha=1; });
   const rT=12,rB=10,rH=RH-rT-rB,ry=v=>rT+(1-v/100)*rH;
   [30,70].forEach(lv=>{rtx.save();rtx.strokeStyle=lv===70?"rgba(244,63,94,.45)":"rgba(56,189,248,.45)";rtx.setLineDash([3,3]);rtx.beginPath();rtx.moveTo(pL,ry(lv));rtx.lineTo(W-pR,ry(lv));rtx.stroke();rtx.restore();});
   rtx.strokeStyle="#f59e0b";rtx.lineWidth=1.4;rtx.beginPath();let st=false;vr.forEach((v,i)=>{if(v==null)return; if(!st){rtx.moveTo(xOf(i),ry(v));st=true;}else rtx.lineTo(xOf(i),ry(v));});rtx.stroke();
   rtx.fillStyle="#8a9bb3";rtx.font="10px sans-serif";rtx.fillText(`RSI 14 (${(vr[vr.length-1]||50).toFixed(1)})`,pL+4,10);
   const tip=document.getElementById("chartTip");
-  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx];tip.style.display="block";tip.innerHTML=`${b.d}<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}`;};
+  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx];tip.style.display="block";tip.innerHTML=`${b.d}<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}<br>V: ${fmtVol(b.v)}`;};
   cc.onpointerleave=()=>{tip.style.display="none";};
 }
+
+function chartGeom(){ const cc=document.getElementById("candleCanvas"); const W=cc.parentElement.clientWidth||340; const pL=8,pR=70; return {W,pL,pR,cw:W-pL-pR}; }
+function panByPixels(dx, startOffset){
+  if(!state.coin) return;
+  const total = chartRaw().length; if(!total) return;
+  const minC = Math.min(20, total);
+  const vc = Math.max(minC, Math.min(total, Math.round(state.viewCount||60)));
+  const sx = (chartGeom().cw / vc) || 1;
+  const vo = Math.max(0, Math.min(total - vc, startOffset + dx / sx));
+  if (Math.round(vo) === Math.round(state.viewOffset||0)) { state.viewOffset = vo; return; }
+  state.viewOffset = vo;
+  drawChart();
+}
+(function initChartGestures(){
+  const wrap = document.getElementById("chartWrap");
+  if(!wrap) return;
+  let mDrag = null;
+  wrap.addEventListener("mousedown", e=>{ if(e.button!==0) return; mDrag={x:e.clientX, off:state.viewOffset||0}; wrap.classList.add("dragging"); e.preventDefault(); });
+  window.addEventListener("mousemove", e=>{ if(!mDrag) return; panByPixels(e.clientX - mDrag.x, mDrag.off); });
+  window.addEventListener("mouseup", ()=>{ mDrag=null; wrap.classList.remove("dragging"); });
+  wrap.addEventListener("wheel", e=>{
+    if(!state.coin) return;
+    e.preventDefault();
+    const vc = Math.max(20, Math.round(state.viewCount||60));
+    const rect = document.getElementById("candleCanvas").getBoundingClientRect();
+    const g = chartGeom();
+    const af = Math.max(0, Math.min(1, (e.clientX - rect.left - g.pL) / (g.cw||1)));
+    zoomChart(vc * (e.deltaY < 0 ? 0.85 : 1.2), af);
+  }, {passive:false});
+  let tDrag = null, pinch = null;
+  wrap.addEventListener("touchstart", e=>{
+    if(e.touches.length === 1){
+      pinch = null;
+      const t = e.touches[0];
+      tDrag = {x:t.clientX, y:t.clientY, off:state.viewOffset||0, axis:null};
+    } else if(e.touches.length >= 2){
+      tDrag = null;
+      const a=e.touches[0], b=e.touches[1];
+      const dist = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY) || 1;
+      const wrapLeft = wrap.getBoundingClientRect().left;
+      const midX = (a.clientX+b.clientX)/2 - wrapLeft;
+      const g = chartGeom();
+      pinch = {dist, count: Math.max(20, Math.round(state.viewCount||60)), af: Math.max(0, Math.min(1, (midX - g.pL)/(g.cw||1)))};
+    }
+  }, {passive:false});
+  wrap.addEventListener("touchmove", e=>{
+    if(!state.coin) return;
+    if(e.touches.length >= 2 && pinch){
+      e.preventDefault();
+      const a=e.touches[0], b=e.touches[1];
+      const d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY) || 1;
+      zoomChart(pinch.count * (pinch.dist / d), pinch.af);
+      return;
+    }
+    if(e.touches.length === 1 && tDrag){
+      const t=e.touches[0];
+      const dx = t.clientX - tDrag.x, dy = t.clientY - tDrag.y;
+      if(tDrag.axis === null){
+        if(Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        tDrag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      }
+      if(tDrag.axis === "x"){ e.preventDefault(); panByPixels(dx, tDrag.off); }
+    }
+  }, {passive:false});
+  wrap.addEventListener("touchend", e=>{
+    if(e.touches.length === 0){ tDrag=null; pinch=null; }
+    else if(e.touches.length === 1){ pinch=null; const t=e.touches[0]; tDrag={x:t.clientX, y:t.clientY, off:state.viewOffset||0, axis:null}; }
+  }, {passive:false});
+  wrap.addEventListener("touchcancel", ()=>{ tDrag=null; pinch=null; }, {passive:false});
+})();
 
 async function runScan(){
   const btn=document.getElementById("scanBtn"); btn.textContent="스캔중..."; btn.disabled=true; showErr("");
@@ -495,6 +620,9 @@ document.getElementById("searchForm").onsubmit = e=>{e.preventDefault(); const v
 document.getElementById("favBtn").onclick = ()=>{const n=!state.favs[state.code]; state.favs[state.code]=n; lsSet("cfav:"+state.code,n?"1":"0"); renderWatchlist(); if(state.coin){const fb=document.getElementById("favBtn"); fb.textContent=n?"★ 관심중":"☆ 관심"; fb.className="chip sm "+(n?"active":"");}};
 document.querySelectorAll("#ivStrip button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#ivStrip button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.interval=b.dataset.iv;drawChart();});
 document.getElementById("refreshBtn").onclick = ()=>{loadFng(); loadWarnings(); loadCoin(state.code);};
+document.getElementById("zoomInBtn").onclick = ()=>{ if(!state.coin) return; zoomChart(Math.round((state.viewCount||60)*0.75), 0.5); };
+document.getElementById("zoomOutBtn").onclick = ()=>{ if(!state.coin) return; zoomChart(Math.round((state.viewCount||60)*1.35), 0.5); };
+document.getElementById("zoomResetBtn").onclick = ()=>{ if(!state.coin) return; state.viewCount = 60; state.viewOffset = 0; drawChart(); };
 const seedEl=document.getElementById("seedInput"); seedEl.value=lsGet("coin_seed_usdt")||""; seedEl.oninput=()=>{lsSet("coin_seed_usdt",seedEl.value); updateSeed();};
 window.addEventListener("resize", drawChart);
 
