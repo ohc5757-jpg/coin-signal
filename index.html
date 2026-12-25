@@ -41,6 +41,9 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 .chip{flex:0 0 auto;height:35px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .chip.active{border-color:var(--gold);background:var(--gold-dim);color:var(--gold)}
 .chip.sm{height:31px;padding:0 10px;font-size:12px}
+.iv-strip{gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.iv-strip .chip.sm{height:29px;padding:0 7px;font-size:11.5px}
+.iv-strip .chip.sm.active{font-weight:800}
 .badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
 .badge-red{border-color:rgba(244,63,94,.45);background:var(--red-dim);color:#fb7185}
 .badge-green{border-color:rgba(34,197,94,.45);background:var(--green-dim);color:#4ade80}
@@ -180,9 +183,11 @@ canvas{display:block;width:100%}
 
   <div class="card">
     <div class="between wrap-flex">
-      <div class="title" id="chartTitle">차트 · 1시간봉</div>
-      <div class="row" id="ivStrip">
+      <div class="title" id="chartTitle">차트 · 1시간봉 · HA</div>
+      <div class="row iv-strip" id="ivStrip">
+        <button class="chip sm" data-iv="5m" type="button">5분봉</button>
         <button class="chip sm" data-iv="15m" type="button">15분봉</button>
+        <button class="chip sm" data-iv="30m" type="button">30분봉</button>
         <button class="chip sm active" data-iv="1h" type="button">1시간봉</button>
         <button class="chip sm" data-iv="1d" type="button">일봉</button>
       </div>
@@ -205,6 +210,7 @@ canvas{display:block;width:100%}
       <span><i class="dot" style="background:#d8a94c"></i>90일 전고점</span>
       <span><i class="dot" style="background:#22c55e"></i>1차 매수</span>
       <span><i class="dot" style="background:#f43f5e"></i>손절</span>
+      <span id="haLegend">캔들: 하이킨 아시(HA)</span>
     </div>
   </div>
 
@@ -440,8 +446,9 @@ async function loadCoin(sym){
   renderMovers();
   document.getElementById("heroCard").classList.add("loading");
   try{
-    const [dk, hk, m15, t24r] = await Promise.all([
+    const [dk, hk, m15, m5, m30, t24r] = await Promise.all([
       getKlines(sym,"1d",95), getKlines(sym,"1h",120), getKlines(sym,"15m",60),
+      getKlines(sym,"5m",120), getKlines(sym,"30m",120),
       fetch(`${BASE}/api/v3/ticker/24hr?symbol=${sym}`)
     ]);
     if (!t24r.ok) throw new Error("없는 코인이거나 조회 실패");
@@ -482,7 +489,7 @@ async function loadCoin(sym){
     const tp1 = buy1 + risk*2, tp2 = buy1 + risk*3;
     const verdict = r1h>=74?"과열 주의 (추격 금지)":(grp==="C"?"관망 (약세·이탈 경고)":(met>=4&&m15Bull?"1차 분할 진입 검토":"눌림·확인 대기"));
 
-    state.coin = {sym, lastP, pct24, qv24, avg90, vr, vt, ch90, hsLbl, grp, e20, e60, r1h, macd, steps, met, buy1, buy2, tp1, tp2, stop, verdict, dk, hk, m15};
+    state.coin = {sym, lastP, pct24, qv24, avg90, vr, vt, ch90, hsLbl, grp, e20, e60, r1h, macd, steps, met, buy1, buy2, tp1, tp2, stop, verdict, dk, hk, m15, m5, m30};
 
     document.getElementById("asOfText").textContent = `${hk[hk.length-1].d} 기준 · 아이폰 단독 실행`;
     document.getElementById("coinName").textContent = sym.replace("USDT","");
@@ -516,7 +523,19 @@ async function loadCoin(sym){
 }
 
 function fmtVol(v){ if(v==null||isNaN(v)) return "-"; if(v>=1e9) return "$"+(v/1e9).toFixed(2)+"B"; if(v>=1e6) return "$"+(v/1e6).toFixed(2)+"M"; if(v>=1e3) return "$"+(v/1e3).toFixed(1)+"K"; return "$"+Number(v).toFixed(2); }
-function chartRaw(){ return state.interval==="15m"?state.coin.m15:(state.interval==="1h"?state.coin.hk:state.coin.dk); }
+const IV_LABEL = {"5m":"5분봉","15m":"15분봉","30m":"30분봉","1h":"1시간봉","1d":"일봉"};
+function chartRaw(){ const c=state.coin; const iv=state.interval; if(iv==="5m") return c.m5; if(iv==="15m") return c.m15; if(iv==="30m") return c.m30; if(iv==="1h") return c.hk; return c.dk; }
+/* 하이킨 아시 변환: 캔들 몸통·꼬리만 HA로 그리고, EMA·RSI·거래량·가격 라벨은 실제 값 사용 */
+function heikinAshi(arr){
+  const out = [];
+  for(let i=0;i<arr.length;i++){
+    const b = arr[i];
+    const hc = (b.o+b.h+b.l+b.c)/4;
+    const ho = i===0 ? (b.o+b.c)/2 : (out[i-1].o + out[i-1].c)/2;
+    out.push({...b, o:ho, h:Math.max(b.h,ho,hc), l:Math.min(b.l,ho,hc), c:hc});
+  }
+  return out;
+}
 function clampView(){
   const total = Math.max(1, chartRaw().length);
   const minC = Math.min(20, total);
@@ -547,14 +566,15 @@ function drawChart(){
   if (!state.coin) return;
   const iv = state.interval;
   const raw = chartRaw();
-  document.getElementById("chartTitle").textContent = `${state.coin.sym.replace("USDT","")} 차트 · ${iv==="15m"?"15분봉":(iv==="1h"?"1시간봉":"일봉")}`;
+  const haAll = heikinAshi(raw);
+  document.getElementById("chartTitle").textContent = `${state.coin.sym.replace("USDT","")} 차트 · ${IV_LABEL[iv]||iv} · HA`;
   const cs = raw.map(x=>x.c), e20 = ema(cs,20), e60 = ema(cs,60), rr = rsi(cs,14);
   const total = raw.length;
   if (!total) return;
   const cv0 = clampView();
   const vc = cv0.vc, vo = Math.round(cv0.vo);
   const end = total - vo, start = end - vc;
-  const view = raw.slice(start, end), v20 = e20.slice(start, end), v60 = e60.slice(start, end), vr = rr.slice(start, end);
+  const view = raw.slice(start, end), viewHa = haAll.slice(start, end), v20 = e20.slice(start, end), v60 = e60.slice(start, end), vr = rr.slice(start, end);
   const zi = document.getElementById("zoomInfo");
   if (zi) zi.textContent = `${vc}봉 보기${vo>0?` · +${vo}봉 전`:''}`;
   const dpr = Math.min(window.devicePixelRatio||1,2);
@@ -568,13 +588,13 @@ function drawChart(){
   const rtx=rc.getContext("2d"); rtx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,W,H); vtx.clearRect(0,0,W,VH); rtx.clearRect(0,0,W,RH);
   const pL=8,pR=70,pT=14,pB=20,cw=W-pL-pR,ch=H-pT-pB;
-  let lo=Math.min(...view.map(b=>b.l)), hi=Math.max(...view.map(b=>b.h));
+  let lo=Math.min(...viewHa.map(b=>b.l)), hi=Math.max(...viewHa.map(b=>b.h));
   [state.coin.ch90,state.coin.buy1,state.coin.stop].forEach(p=>{ if(p>lo*0.85&&p<hi*1.15){lo=Math.min(lo,p);hi=Math.max(hi,p);} });
   const rng=Math.max(hi-lo,1e-9), yOf=v=>pT+(1-(v-lo)/rng)*ch, sx=cw/view.length, xOf=i=>pL+i*sx+sx/2;
   ctx.strokeStyle="#192232"; for(let g=0;g<=4;g++){const gy=pT+ch*g/4; ctx.beginPath();ctx.moveTo(pL,gy);ctx.lineTo(W-pR,gy);ctx.stroke(); ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace";ctx.fillText(fmtP(hi-rng*g/4).replace("$",""),W-pR+4,gy+3);}
   [[state.coin.ch90,"#d8a94c","전고"],[state.coin.buy1,"#22c55e","1차"],[state.coin.stop,"#f43f5e","손절"]].forEach(([p,col,lbl])=>{const y=yOf(p); if(y<pT||y>H-pB) return; ctx.save();ctx.strokeStyle=col;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pL,y);ctx.lineTo(W-pR,y);ctx.stroke();ctx.restore(); ctx.fillStyle=col;ctx.fillRect(W-pR+2,y-7,28,14);ctx.fillStyle="#081018";ctx.font="bold 9px sans-serif";ctx.fillText(lbl,W-pR+5,y+3);});
   const bw=Math.max(2,Math.min(8,sx*0.65));
-  view.forEach((b,i)=>{const x=xOf(i),col=b.c>=b.o?"#22c55e":"#f43f5e"; ctx.strokeStyle=col;ctx.globalAlpha=b.open?0.55:0.95; ctx.beginPath();ctx.moveTo(x,yOf(b.h));ctx.lineTo(x,yOf(b.l));ctx.stroke(); ctx.fillStyle=col;ctx.fillRect(x-bw/2,Math.min(yOf(b.o),yOf(b.c)),bw,Math.max(1.5,Math.abs(yOf(b.c)-yOf(b.o)))); ctx.globalAlpha=1;});
+  viewHa.forEach((b,i)=>{const x=xOf(i),col=b.c>=b.o?"#22c55e":"#f43f5e"; ctx.strokeStyle=col;ctx.globalAlpha=b.open?0.55:0.95; ctx.beginPath();ctx.moveTo(x,yOf(b.h));ctx.lineTo(x,yOf(b.l));ctx.stroke(); ctx.fillStyle=col;ctx.fillRect(x-bw/2,Math.min(yOf(b.o),yOf(b.c)),bw,Math.max(1.5,Math.abs(yOf(b.c)-yOf(b.o)))); ctx.globalAlpha=1;});
   [[v20,"#f59e0b"],[v60,"#38bdf8"]].forEach(([arr,col])=>{ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();arr.forEach((v,i)=>i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)));ctx.stroke();});
   ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace"; [0,Math.floor(view.length/2),view.length-1].forEach(i=>ctx.fillText(view[i].d,Math.min(W-pR-46,Math.max(pL,xOf(i)-20)),H-5));
   const vT=8,vB=VH-6,vH=vB-vT;
@@ -589,7 +609,7 @@ function drawChart(){
   rtx.strokeStyle="#f59e0b";rtx.lineWidth=1.4;rtx.beginPath();let st=false;vr.forEach((v,i)=>{if(v==null)return; if(!st){rtx.moveTo(xOf(i),ry(v));st=true;}else rtx.lineTo(xOf(i),ry(v));});rtx.stroke();
   rtx.fillStyle="#8a9bb3";rtx.font="10px sans-serif";rtx.fillText(`RSI 14 (${(vr[vr.length-1]||50).toFixed(1)})`,pL+4,10);
   const tip=document.getElementById("chartTip");
-  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx];tip.style.display="block";tip.innerHTML=`${b.d}<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}<br>V: ${fmtVol(b.v)}`;};
+  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx],hb=viewHa[idx];tip.style.display="block";tip.innerHTML=`${b.d} · HA<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}<br>HA 시 ${fmtP(hb.o)} → 종 ${fmtP(hb.c)}<br>V: ${fmtVol(b.v)}`;};
   cc.onpointerleave=()=>{tip.style.display="none";};
 }
 
