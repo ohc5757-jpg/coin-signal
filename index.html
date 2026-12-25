@@ -400,8 +400,11 @@ function renderFavList(){
 
 async function loadFng(){
   try{
-    const r = await fetch("https://api.alternative.me/fng/?limit=35");
+    const ac = new AbortController();
+    const tm = setTimeout(()=>ac.abort(), 8000);
+    const r = await fetch("https://api.alternative.me/fng/?limit=35", {signal:ac.signal});
     const j = await r.json();
+    clearTimeout(tm);
     const rows = j.data || [];
     const cur = +rows[0].value, d1=+(rows[1]||rows[0]).value, w1=+(rows[7]||rows[0]).value, m1=+(rows[30]||rows[rows.length-1]).value;
     const rev = rows.slice(0,30).reverse();
@@ -889,14 +892,16 @@ async function refreshAll(){
   if(btn){ btn.disabled = true; btn.textContent = "갱신중…"; }
   try{
     const waitIdle = async (isBusy)=>{ while(isBusy()) await new Promise(r=>setTimeout(r,200)); };
-    await Promise.allSettled([
+    const jobs = Promise.allSettled([
       loadWarnings(),
       loadFng(),
       loadCoin(state.code),
       loadMovers(false, true),
-      (async ()=>{ await waitIdle(()=>state.highScanning); await runHighScan(false, true); })(),
-      (async ()=>{ if(!state.scan) return; await waitIdle(()=>state.scanning); await runScan(true); })(),
+      (async ()=>{ for(let k=0;k<3;k++){ await waitIdle(()=>state.highScanning); const prev = state.high; await runHighScan(false, true); if(state.high !== prev) return; } })(),
+      (async ()=>{ if(!state.scan) return; for(let k=0;k<3;k++){ await waitIdle(()=>state.scanning); const prev = state.scan; await runScan(true); if(state.scan !== prev) return; } })(),
     ]);
+    const cap = new Promise(r=>setTimeout(r, 20000)); /* 버튼이 무한 대기하지 않도록 최대 20초 */
+    await Promise.race([jobs, cap]);
   } finally {
     refreshing = false;
     if(btn){ btn.disabled = false; btn.textContent = "새로고침"; }
