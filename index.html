@@ -67,6 +67,7 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 .scan-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:11px;background:var(--surface2);border:1px solid var(--line);cursor:pointer}
 .scan-item.active{border-color:var(--gold);background:var(--gold-dim)}
 #moverList{max-height:360px}
+#highList{max-height:360px}
 .mover-arc{flex:0 0 auto;text-align:right}
 .mover-arc .arc-pct{font-size:14px;font-weight:800}
 .mover-arc .arc-qv{font-size:11px;font-weight:600;color:var(--muted)}
@@ -226,6 +227,28 @@ canvas{display:block;width:100%}
     <div class="fav-list" id="favList"></div>
   </div>
 
+  <div class="card" id="highCard">
+    <div class="between">
+      <div>
+        <div class="title">일봉 전고점 돌파</div>
+        <div class="sub" id="highSub">직전 90일 일봉 기준 · 24h $2M+</div>
+      </div>
+      <div class="row" style="gap:6px;flex:0 0 auto">
+        <span class="sub mono" id="highAsOf" style="text-align:right">-</span>
+        <button class="chip sm" id="highScanBtn" type="button">스캔</button>
+      </div>
+    </div>
+    <div class="between" style="margin-top:8px">
+      <div class="chip-strip" id="highFilter">
+        <button class="chip sm active" data-hf="all" type="button">전체</button>
+        <button class="chip sm" data-hf="break" type="button">돌파만</button>
+        <button class="chip sm" data-hf="near" type="button">1% 근접</button>
+      </div>
+      <span class="sub mono" id="highCounts" style="flex:0 0 auto">-</span>
+    </div>
+    <div class="scan-list" id="highList"><div class="sub" style="padding:8px 2px">스캔 준비 중…</div></div>
+  </div>
+
   <div class="card" id="moverCard">
     <div class="between">
       <div>
@@ -282,6 +305,11 @@ const state = {
   scanFilter: "ALL",
   movers: null,
   moverFilter: "all",
+  high: null,
+  highFilter: "all",
+  highScanning: false,
+  dailyCache: {},
+  tickers: null,
   favs: loadFavs(),
   warnings: null,
   viewCount: 60,
@@ -301,6 +329,7 @@ async function loadWarnings(){
   renderWarnBox();
   renderScan();
   renderFavList();
+  renderHigh();
   renderMovers();
 }
 function renderWarnBox(){
@@ -403,6 +432,7 @@ async function loadCoin(sym){
   renderWatchlist();
   renderFavList();
   renderWarnBox();
+  renderHigh();
   renderMovers();
   document.getElementById("heroCard").classList.add("loading");
   try{
@@ -414,6 +444,7 @@ async function loadCoin(sym){
     const t24 = await t24r.json();
     const lastP = +t24.lastPrice, pct24 = +t24.priceChangePercent, qv24 = +t24.quoteVolume;
     const prev90 = dk.filter(x=>!x.open).slice(-90);
+    if(prev90.length === 90) state.dailyCache[sym] = {at:Date.now(), prev90};
     const avg90 = prev90.reduce((a,b)=>a+b.v,0)/Math.max(1,prev90.length);
     const vr = avg90>0 ? qv24/avg90 : 1;
     const wh90 = Math.max(...prev90.map(x=>x.h)), ch90 = Math.max(...prev90.map(x=>x.c));
@@ -628,12 +659,34 @@ function panByPixels(dx, startOffset){
   wrap.addEventListener("touchcancel", ()=>{ tDrag=null; pinch=null; }, {passive:false});
 })();
 
+/* 공통 데이터 캐시: 24h ticker 전체와 종목별 완료 일봉 90개(highCard 스캔·물량 스캔·급등락 카드가 함께 재사용) */
+let tickersPromise = null;
+function getTickers24h(force){
+  const c = state.tickers;
+  if(!force && c && Date.now()-c.at < 30000) return Promise.resolve(c.data);
+  if(!force && tickersPromise) return tickersPromise;
+  const p = fetch(`${BASE}/api/v3/ticker/24hr`, {cache:"no-store"})
+    .then(r=>{ if(!r.ok) throw new Error("ticker "+r.status); return r.json(); })
+    .then(data=>{ state.tickers = {at:Date.now(), data}; return data; })
+    .finally(()=>{ if(tickersPromise === p) tickersPromise = null; });
+  tickersPromise = p;
+  return p;
+}
+const DAILY_CACHE_MS = 5*60*1000;
+async function getDaily90(sym, force){
+  const c = state.dailyCache[sym];
+  if(!force && c && Date.now()-c.at < DAILY_CACHE_MS) return c.prev90;
+  const dk = await getKlines(sym, "1d", 92);
+  const p90 = dk.filter(x=>!x.open);
+  const prev90 = p90.length >= 90 ? p90.slice(-90) : null;
+  state.dailyCache[sym] = {at:Date.now(), prev90};
+  return prev90;
+}
+
 const MOVER_PCT = 10, MOVER_MIN_QV = 2e6, MOVER_LIMIT = 30;
-async function loadMovers(silent){
+async function loadMovers(silent, force){
   try{
-    const r = await fetch(`${BASE}/api/v3/ticker/24hr`, {cache:"no-store"});
-    if(!r.ok) throw new Error("movers "+r.status);
-    const ticks = await r.json();
+    const ticks = await getTickers24h(!!force);
     const items = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&+t.quoteVolume>=MOVER_MIN_QV&&Math.abs(+t.priceChangePercent)>=MOVER_PCT)
       .map(t=>({code:t.symbol, name:t.symbol.replace("USDT",""), price:+t.lastPrice, pct:+t.priceChangePercent, qv:+t.quoteVolume/1e6}));
     items.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct));
@@ -678,8 +731,8 @@ function renderMovers(){
 async function runScan(){
   const btn=document.getElementById("scanBtn"); btn.textContent="스캔중..."; btn.disabled=true; showErr("");
   try{
-    const [infoR, tickR] = await Promise.all([fetch(`${BASE}/api/v3/exchangeInfo`), fetch(`${BASE}/api/v3/ticker/24hr`)]);
-    const info = await infoR.json(), ticks = await tickR.json();
+    const [infoR, ticks] = await Promise.all([fetch(`${BASE}/api/v3/exchangeInfo`), getTickers24h()]);
+    const info = await infoR.json();
     const tr = new Set(info.symbols.filter(s=>s.status==="TRADING"&&s.quoteAsset==="USDT"&&s.isSpotTradingAllowed!==false).map(s=>s.symbol));
     const cands = ticks.filter(t=>tr.has(t.symbol)&&!STABLES.has(t.symbol)&&/^[A-Z0-9]+USDT$/.test(t.symbol)&&+t.quoteVolume>=2e6);
     const hits = [];
@@ -687,10 +740,9 @@ async function runScan(){
       const batch = cands.slice(i,i+10);
       const res = await Promise.all(batch.map(async t=>{
         try{
-          const dk = await getKlines(t.symbol,"1d",92);
-          const p90 = dk.filter(x=>!x.open);
-          if(p90.length<90) return null;
-          const prev = p90.slice(-90), avg = prev.reduce((a,b)=>a+b.v,0)/90;
+          const prev = await getDaily90(t.symbol);
+          if(!prev) return null;
+          const avg = prev.reduce((a,b)=>a+b.v,0)/90;
           const vr = +t.quoteVolume/avg;
           if(vr<3) return null;
           const ch = Math.max(...prev.map(x=>x.c)), wh = Math.max(...prev.map(x=>x.h)), lp=+t.lastPrice, p24=+t.priceChangePercent;
@@ -725,16 +777,102 @@ function renderScan(){
   el.querySelectorAll(".scan-item").forEach(it=>it.onclick=()=>loadCoin(it.dataset.code));
 }
 
+/* 일봉 전고점 돌파 카드: 직전 90일(완료 일봉) 종가·꼬리 고점 대비 현재가 분류 */
+const HIGH_MIN_QV = 2e6, HIGH_BATCH = 8;
+const HIGH_SUB_DEFAULT = "직전 90일 일봉 기준 · 24h $2M+";
+function highSubText(txt){ const el = document.getElementById("highSub"); if(el) el.textContent = txt; }
+async function runHighScan(auto){
+  if(state.highScanning) return;
+  state.highScanning = true;
+  const btn = document.getElementById("highScanBtn");
+  if(btn){ btn.disabled = true; btn.textContent = "스캔중…"; }
+  let failed = false;
+  try{
+    const ticks = await getTickers24h();
+    const cands = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&+t.quoteVolume>=HIGH_MIN_QV);
+    highSubText(`스캔 중... 0/${cands.length}`);
+    const items = [];
+    for(let i=0;i<cands.length;i+=HIGH_BATCH){
+      const batch = cands.slice(i,i+HIGH_BATCH);
+      const res = await Promise.all(batch.map(async t=>{
+        try{
+          const prev = await getDaily90(t.symbol);
+          if(!prev) return null; /* 90일 미만 단기 상장 제외 */
+          const closeHigh = Math.max(...prev.map(x=>x.c));
+          const wickHigh = Math.max(...prev.map(x=>x.h));
+          const lp = +t.lastPrice;
+          if(!(lp>0) || !(closeHigh>0)) return null;
+          const kind = lp>wickHigh ? "tail" : (lp>closeHigh ? "close" : (lp>=closeHigh*0.99 ? "near" : null));
+          if(!kind) return null;
+          return {code:t.symbol, name:t.symbol.replace("USDT",""), price:lp, pct24:+t.priceChangePercent, qv:+t.quoteVolume/1e6, closeHigh, wickHigh, kind, highDiff:(lp/closeHigh-1)*100};
+        }catch(e){ return null; }
+      }));
+      res.forEach(x=>{ if(x) items.push(x); });
+      highSubText(`스캔 중... ${Math.min(cands.length, i+HIGH_BATCH)}/${cands.length}`);
+    }
+    const ord = {tail:0, close:1, near:2};
+    items.sort((a,b)=>(ord[a.kind]-ord[b.kind])||(b.highDiff-a.highDiff));
+    state.high = {items, total:cands.length, at:new Date()};
+    renderHigh();
+  }catch(e){
+    failed = true;
+    if(!state.high){
+      const el = document.getElementById("highList");
+      if(el) el.innerHTML = `<div class="sub" style="padding:8px 2px">전고점 목록을 불러오지 못했어요. 잠시 후 ‘스캔’을 다시 눌러 주세요.</div>`;
+    }
+  }finally{
+    state.highScanning = false;
+    if(btn){ btn.disabled = false; btn.textContent = "스캔"; }
+    highSubText(failed ? "스캔 실패 · 다시 시도해 주세요" : HIGH_SUB_DEFAULT);
+  }
+}
+function renderHigh(){
+  const h = state.high, el = document.getElementById("highList");
+  if(!h || !el) return;
+  const p = x=>String(x).padStart(2,"0");
+  const asOf = document.getElementById("highAsOf");
+  if(asOf) asOf.textContent = `${p(h.at.getHours())}:${p(h.at.getMinutes())} 갱신`;
+  const nBreak = h.items.filter(x=>x.kind!=="near").length, nNear = h.items.length - nBreak;
+  const cnt = document.getElementById("highCounts");
+  if(cnt) cnt.textContent = `돌파 ${nBreak} · 근접 ${nNear}`;
+  if(!h.items.length){ el.innerHTML = `<div class="sub" style="padding:8px 2px">현재 90일 일봉 전고점 돌파·근접 종목이 없어요.</div>`; return; }
+  const f = state.highFilter;
+  const rows = h.items.filter(x=>f==="all"||(f==="break"?x.kind!=="near":x.kind==="near"));
+  if(!rows.length){ el.innerHTML = `<div class="sub" style="padding:8px 2px">${f==="break"?"돌파":"1% 근접"} 종목이 없어요.</div>`; return; }
+  const badgeOf = r => r.kind==="tail"
+    ? `<span class="badge badge-green" style="padding:1px 6px;font-size:10px">꼬리돌파</span>`
+    : (r.kind==="close"
+      ? `<span class="badge badge-gold" style="padding:1px 6px;font-size:10px">종가돌파</span>`
+      : `<span class="badge badge-blue" style="padding:1px 6px;font-size:10px">1% 근접</span>`);
+  const head = `<div class="sub" style="padding:2px 2px 4px">전체 ${h.items.length}종 · 스캔 ${h.total}종</div>`;
+  el.innerHTML = head + rows.map(r=>`<div class="scan-item ${r.code===state.code?'active':''}" data-code="${escHtml(r.code)}">
+    <div style="min-width:0">
+      <div class="row" style="gap:5px;flex-wrap:wrap"><span style="font-size:14px;font-weight:800">${escHtml(r.name)}</span>${badgeOf(r)}${wbadgeHtml(warnOf(r.code))}</div>
+      <div class="sub mono">${fmtP(r.price)} · 전고 ${fmtP(r.closeHigh)}${r.kind==="tail"?` <span style="color:var(--muted)">(꼬리 ${fmtP(r.wickHigh)})</span>`:""}</div>
+    </div>
+    <div class="mover-arc">
+      <div class="arc-pct mono ${r.highDiff>=0?'up':'dn'}">${fmtPct(r.highDiff)}</div>
+      <div class="arc-qv mono">24h <span class="${r.pct24>=0?'up':'dn'}">${fmtPct(r.pct24)}</span></div>
+    </div>
+  </div>`).join("");
+  el.querySelectorAll(".scan-item").forEach(it=>it.onclick=()=>{
+    loadCoin(it.dataset.code);
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+}
+
 document.getElementById("scanBtn").onclick = runScan;
+document.getElementById("highScanBtn").onclick = ()=>runHighScan();
+document.querySelectorAll("#highFilter button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#highFilter button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.highFilter=b.dataset.hf;renderHigh();});
 document.querySelectorAll("#scanFilter button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#scanFilter button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.scanFilter=b.dataset.gf;renderScan();});
 document.querySelectorAll("#moverFilter button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#moverFilter button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.moverFilter=b.dataset.mf;renderMovers();});
-document.getElementById("moverRefresh").onclick = ()=>loadMovers(false);
+document.getElementById("moverRefresh").onclick = ()=>loadMovers(false, true);
 setInterval(()=>{ if(document.hidden) return; loadMovers(true); }, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && state.movers && Date.now()-state.movers.at.getTime()>=60000) loadMovers(true); });
 document.getElementById("searchForm").onsubmit = e=>{e.preventDefault(); const v=document.getElementById("searchInput").value.trim(); if(v) loadCoin(v);};
 document.getElementById("favBtn").onclick = ()=>{const n=!state.favs[state.code]; state.favs[state.code]=n; lsSet("cfav:"+state.code,n?"1":"0"); renderWatchlist(); renderFavList(); if(state.coin){const fb=document.getElementById("favBtn"); fb.textContent=n?"★ 관심중":"☆ 관심"; fb.className="chip sm "+(n?"active":"");}};
 document.querySelectorAll("#ivStrip button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#ivStrip button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.interval=b.dataset.iv;drawChart();});
-document.getElementById("refreshBtn").onclick = ()=>{loadFng(); loadWarnings(); loadCoin(state.code); loadMovers(false);};
+document.getElementById("refreshBtn").onclick = ()=>{loadFng(); loadWarnings(); loadCoin(state.code); loadMovers(false, true);};
 document.getElementById("zoomInBtn").onclick = ()=>{ if(!state.coin) return; zoomChart(Math.round((state.viewCount||60)*0.75), 0.5); };
 document.getElementById("zoomOutBtn").onclick = ()=>{ if(!state.coin) return; zoomChart(Math.round((state.viewCount||60)*1.35), 0.5); };
 document.getElementById("zoomResetBtn").onclick = ()=>{ if(!state.coin) return; state.viewCount = 60; state.viewOffset = 0; drawChart(); };
@@ -746,6 +884,7 @@ loadFng();
 loadWarnings();
 loadMovers();
 loadCoin("HOMEUSDT");
+setTimeout(()=>runHighScan(true), 400);
 </script>
 </body>
 </html>
