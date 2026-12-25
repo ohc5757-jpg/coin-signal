@@ -47,6 +47,18 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 .badge-amber{border-color:rgba(245,158,11,.45);background:var(--amber-dim);color:#fbbf24}
 .badge-blue{border-color:rgba(56,189,248,.45);background:var(--blue-dim);color:#7dd3fc}
 .badge-gold{border-color:rgba(216,169,76,.5);background:var(--gold-dim);color:var(--gold)}
+.wbadge{display:inline-flex;align-items:center;gap:2px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;line-height:1.6;border:1px solid var(--line);background:var(--surface2);color:var(--muted);white-space:nowrap;vertical-align:middle}
+.wbadge.danger{border-color:rgba(244,63,94,.55);background:var(--red-dim);color:#fb7185}
+.wbadge.warn{border-color:rgba(245,158,11,.55);background:var(--amber-dim);color:#fbbf24}
+.wbadge.info{border-color:rgba(56,189,248,.55);background:var(--blue-dim);color:#7dd3fc}
+.warn-box{display:none;margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);border-left-width:4px;background:var(--surface2);font-size:12.5px;line-height:1.45}
+.warn-box.show{display:block}
+.warn-box.danger{border-color:rgba(244,63,94,.45);border-left-color:var(--red);background:var(--red-dim)}
+.warn-box.warn{border-color:rgba(245,158,11,.45);border-left-color:var(--amber);background:var(--amber-dim)}
+.warn-box.info{border-color:rgba(56,189,248,.45);border-left-color:var(--blue);background:var(--blue-dim)}
+.warn-box .wb-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.warn-box .wb-text{margin-top:5px;font-weight:600;color:var(--text)}
+.warn-box .wb-time{margin-top:4px;font-size:11px;color:var(--muted)}
 .hero-price{font-size:32px;font-weight:800;font-family:var(--mono);line-height:1.1}
 .up{color:#34d399}.dn{color:#fb7185}
 .stats-4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
@@ -117,6 +129,7 @@ canvas{display:block;width:100%}
       </div>
       <button class="chip sm" id="favBtn" type="button">☆ 관심</button>
     </div>
+    <div class="warn-box" id="coinWarnBox"></div>
     <div class="between" style="margin-top:10px;align-items:flex-end">
       <div>
         <div class="hero-price" id="coinPrice">-</div>
@@ -225,7 +238,31 @@ const state = {
   scan: null,
   scanFilter: "ALL",
   favs: loadFavs(),
+  warnings: null,
 };
+function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+const WARN_ICON = {danger:"🚨", warn:"⚠️", info:"ℹ️"};
+function warnOf(code){ const it = state.warnings && state.warnings.items; const w = it && it[code]; if(!w || !w.level) return null; const lv = (w.level==="danger"||w.level==="warn"||w.level==="info") ? w.level : "info"; return {level:lv, badge:w.badge||"주의", text:w.text||""}; }
+function wbadgeHtml(w){ return w ? `<span class="wbadge ${w.level}" title="${escHtml(w.text)}">${WARN_ICON[w.level]} ${escHtml(w.badge)}</span>` : ""; }
+async function loadWarnings(){
+  try{
+    const r = await fetch(`./warnings.json?t=${Date.now()}`, {cache:"no-store"});
+    if(!r.ok) throw new Error("warnings "+r.status);
+    const j = await r.json();
+    state.warnings = (j && typeof j === "object") ? j : null;
+  }catch(e){ /* 경고 파일을 못 불러와도 앱은 그대로 동작 */ }
+  renderWarnBox();
+  renderScan();
+}
+function renderWarnBox(){
+  const el = document.getElementById("coinWarnBox"); if(!el) return;
+  const w = warnOf(state.code);
+  if(!w){ el.className = "warn-box"; el.innerHTML = ""; return; }
+  const up = state.warnings && state.warnings.updated_at ? escHtml(state.warnings.updated_at) : "";
+  el.className = "warn-box show " + w.level;
+  el.innerHTML = `<div class="wb-head"><span class="wbadge ${w.level}" style="font-size:11px;padding:2px 8px">${WARN_ICON[w.level]} ${escHtml(w.badge)}</span><span style="font-size:12px;font-weight:800">${escHtml(state.code.replace("USDT",""))} 경고</span></div>
+    <div class="wb-text">${escHtml(w.text)}</div>${up?`<div class="wb-time">업데이트 ${up}</div>`:""}`;
+}
 function lsGet(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
 function lsSet(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
 function loadFavs(){ const o={}; try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k&&k.startsWith("cfav:")) o[k.slice(5)]=localStorage.getItem(k)==="1";}}catch(e){} return o; }
@@ -282,6 +319,7 @@ async function loadCoin(sym){
   state.code = sym;
   if (!state.coins.includes(sym)) state.coins.unshift(sym);
   renderWatchlist();
+  renderWarnBox();
   document.getElementById("heroCard").classList.add("loading");
   try{
     const [dk, hk, m15, t24r] = await Promise.all([
@@ -444,7 +482,7 @@ function renderScan(){
   if(!rows.length){ el.innerHTML=`<div class="sub" style="padding:8px 2px">해당 분류 종목이 없어요.</div>`; return; }
   el.innerHTML = rows.map(r=>`<div class="scan-item ${r.code===state.code?'active':''}" data-code="${r.code}">
     <div class="row"><span class="badge ${r.grp==='A'?'badge-green':(r.grp==='B'?'badge-blue':'badge-red')}">${r.grp}</span>
-    <div><div style="font-size:14px;font-weight:800">${r.name} ${r.hs?`<span class="badge badge-gold" style="padding:1px 6px;font-size:10px">${r.hs}</span>`:''}</div>
+    <div><div style="font-size:14px;font-weight:800">${r.name} ${r.hs?`<span class="badge badge-gold" style="padding:1px 6px;font-size:10px">${r.hs}</span>`:''} ${wbadgeHtml(warnOf(r.code))}</div>
     <div class="sub mono">${fmtP(r.price)} · $${r.qv.toFixed(1)}M</div></div></div>
     <div style="text-align:right"><div class="mono" style="font-size:13px;font-weight:800;color:var(--gold)">${r.vr.toFixed(2)}배</div>
     <div class="mono ${r.pct24>=0?'up':'dn'}" style="font-size:11.5px;font-weight:700">${fmtPct(r.pct24)}</div></div></div>`).join("");
@@ -456,12 +494,13 @@ document.querySelectorAll("#scanFilter button").forEach(b=>b.onclick=()=>{docume
 document.getElementById("searchForm").onsubmit = e=>{e.preventDefault(); const v=document.getElementById("searchInput").value.trim(); if(v) loadCoin(v);};
 document.getElementById("favBtn").onclick = ()=>{const n=!state.favs[state.code]; state.favs[state.code]=n; lsSet("cfav:"+state.code,n?"1":"0"); renderWatchlist(); if(state.coin){const fb=document.getElementById("favBtn"); fb.textContent=n?"★ 관심중":"☆ 관심"; fb.className="chip sm "+(n?"active":"");}};
 document.querySelectorAll("#ivStrip button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#ivStrip button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.interval=b.dataset.iv;drawChart();});
-document.getElementById("refreshBtn").onclick = ()=>{loadFng(); loadCoin(state.code);};
+document.getElementById("refreshBtn").onclick = ()=>{loadFng(); loadWarnings(); loadCoin(state.code);};
 const seedEl=document.getElementById("seedInput"); seedEl.value=lsGet("coin_seed_usdt")||""; seedEl.oninput=()=>{lsSet("coin_seed_usdt",seedEl.value); updateSeed();};
 window.addEventListener("resize", drawChart);
 
 renderWatchlist();
 loadFng();
+loadWarnings();
 loadCoin("HOMEUSDT");
 </script>
 </body>
