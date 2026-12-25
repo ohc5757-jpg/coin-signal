@@ -71,6 +71,10 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 .scan-item.active{border-color:var(--gold);background:var(--gold-dim)}
 #moverList{max-height:360px}
 #highList{max-height:360px}
+.ls-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:#1d2738;margin-top:8px}
+.ls-long{background:linear-gradient(90deg,#15803d,#22c55e);height:100%}
+.ls-short{background:linear-gradient(90deg,#f43f5e,#fb7185);height:100%}
+.ls-nums{display:flex;justify-content:space-between;margin-top:5px;font-size:12.5px;font-weight:800}
 .mover-arc{flex:0 0 auto;text-align:right}
 .mover-arc .arc-pct{font-size:14px;font-weight:800}
 .mover-arc .arc-qv{font-size:11px;font-weight:600;color:var(--muted)}
@@ -108,6 +112,11 @@ canvas{display:block;width:100%}
 .fng-comp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
 .fng-comp-box{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center}
 .fng-comp-box .k{font-size:10px;color:var(--muted)}.fng-comp-box .v{font-size:14px;font-weight:800;font-family:var(--mono)}
+.cmc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cmc-box{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;min-width:0}
+.cmc-box .k{font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap}
+.cmc-box .v{font-size:15px;font-weight:800;font-family:var(--mono);margin-top:2px;white-space:nowrap}
+.cmc-box .d{font-size:10px;font-weight:700;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fng-bars{display:flex;align-items:flex-end;gap:3px;height:60px;margin-top:10px;border-bottom:1px solid var(--line)}
 .fng-bar{flex:1;min-width:2px;border-radius:3px 3px 0 0;background:#3b82f6}
 .fng-bar.cold{background:#38bdf8}.fng-bar.warm{background:var(--amber)}.fng-bar.hot{background:var(--red)}
@@ -162,6 +171,14 @@ canvas{display:block;width:100%}
       <div class="stat"><div class="k">90일 전고점</div><div class="v" id="coinCh90">-</div></div>
       <div class="stat"><div class="k">전고점 대비</div><div class="v" id="coinHd">-</div></div>
     </div>
+  </div>
+
+  <div class="card" id="lsCard">
+    <div class="between">
+      <div class="title">롱/숏 포지션 비율</div>
+      <span class="sub" id="lsSrc" style="text-align:right">-</span>
+    </div>
+    <div id="lsBody" style="margin-top:2px"><div class="sub" style="padding:6px 0">불러오는 중…</div></div>
   </div>
 
   <div class="card">
@@ -236,8 +253,8 @@ canvas{display:block;width:100%}
   <div class="card" id="highCard">
     <div class="between">
       <div>
-        <div class="title">일봉 전고점 돌파</div>
-        <div class="sub" id="highSub">직전 90일 일봉 기준 · 24h $2M+</div>
+        <div class="title">전날 일봉 기준 상승</div>
+        <div class="sub" id="highSub">전일 완료 일봉 고가·종가 대비 · 스테이블 제외 · $2M+</div>
       </div>
       <div class="row" style="gap:6px;flex:0 0 auto">
         <span class="sub mono" id="highAsOf" style="text-align:right">-</span>
@@ -247,8 +264,8 @@ canvas{display:block;width:100%}
     <div class="between" style="margin-top:8px">
       <div class="chip-strip" id="highFilter">
         <button class="chip sm active" data-hf="all" type="button">전체</button>
-        <button class="chip sm" data-hf="break" type="button">돌파만</button>
-        <button class="chip sm" data-hf="near" type="button">1% 근접</button>
+        <button class="chip sm" data-hf="break" type="button">전일고가 돌파</button>
+        <button class="chip sm" data-hf="up" type="button">전일종가 상승</button>
       </div>
       <span class="sub mono" id="highCounts" style="flex:0 0 auto">-</span>
     </div>
@@ -294,6 +311,17 @@ canvas{display:block;width:100%}
     <div class="between" style="margin-top:4px"><span class="sub">최근 30일</span><span class="sub mono" id="fngStats">-</span></div>
   </div>
 
+  <div class="card" id="cmcCard">
+    <div class="between">
+      <div>
+        <div class="title">시장 전체 지표</div>
+        <div class="sub">시가총액 · BTC 도미넌스 · 알트 시즌 지수</div>
+      </div>
+      <span class="sub mono" id="cmcAsOf" style="text-align:right">-</span>
+    </div>
+    <div id="cmcBody" style="margin-top:8px"><div class="sub" style="padding:4px 0">불러오는 중…</div></div>
+  </div>
+
   <div class="disclaimer">
     ※ 바이낸스 공개 시세·Alternative.me 기반 참고용 도구입니다.<br>투자 권유나 수익 보장이 아닙니다.
   </div>
@@ -315,6 +343,8 @@ const state = {
   high: null,
   highFilter: "all",
   highScanning: false,
+  ls: null,
+  lsCode: null,
   dailyCache: {},
   tickers: null,
   favs: loadFavs(),
@@ -444,6 +474,7 @@ async function loadCoin(sym){
   renderWarnBox();
   renderHigh();
   renderMovers();
+  loadLongShort(sym);
   document.getElementById("heroCard").classList.add("loading");
   try{
     const [dk, hk, m15, m5, m30, t24r] = await Promise.all([
@@ -520,6 +551,216 @@ async function loadCoin(sym){
     drawChart();
   }catch(e){ showErr(e.message); }
   finally{ document.getElementById("heroCard").classList.remove("loading"); }
+}
+
+/* 롱/숏 포지션 비율: 바이낸스 선물(USDS-M) 우선, 막히면(451·CORS·심볼 없음) Bitget → Gate 순서로 폴백 */
+const LS_TIMEOUT_MS = 5000, LS_CACHE_MS = 60*1000;
+const lsCache = {};
+let lsReqSeq = 0;
+async function fetchJsonTimeout(url, ms){
+  const ac = new AbortController();
+  const tm = setTimeout(()=>ac.abort(), ms||LS_TIMEOUT_MS);
+  try{
+    const r = await fetch(url, {cache:"no-store", signal:ac.signal});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return await r.json();
+  } finally { clearTimeout(tm); }
+}
+function lsFromRatio(ratio, ts){
+  if(!(ratio>0) || !isFinite(ratio)) return null;
+  const longPct = ratio/(1+ratio)*100;
+  return {ratio, longPct, shortPct:100-longPct, ts:+ts||0};
+}
+function parseBinanceLs(json){
+  if(!Array.isArray(json) || !json.length) return null;
+  const x = json[json.length-1];
+  return lsFromRatio(parseFloat(x.longShortRatio), x.timestamp);
+}
+function parseBitgetLs(json, key){
+  if(!json || json.code!=="00000" || !Array.isArray(json.data) || !json.data.length) return null;
+  const x = json.data.reduce((a,b)=>(+b.ts>+a.ts?b:a), json.data[0]);
+  return lsFromRatio(parseFloat(x[key]), x.ts);
+}
+function parseGateLs(json, key){
+  if(!Array.isArray(json) || !json.length) return null;
+  const x = json.reduce((a,b)=>((+b.time||0)>(+a.time||0)?b:a), json[0]);
+  return lsFromRatio(parseFloat(x[key]), (+x.time||0)*1000);
+}
+async function fetchLongShort(sym){
+  /* 1) 바이낸스 선물: 상위 트레이더 포지션 기준 + 전체 계정 기준 (각 5초 타임아웃, 병렬) */
+  try{
+    const base = "https://fapi.binance.com/futures/data";
+    const [posR, accR] = await Promise.allSettled([
+      fetchJsonTimeout(`${base}/topLongShortPositionRatio?symbol=${sym}&period=1h&limit=1`),
+      fetchJsonTimeout(`${base}/globalLongShortAccountRatio?symbol=${sym}&period=1h&limit=1`),
+    ]);
+    const pos = posR.status==="fulfilled" ? parseBinanceLs(posR.value) : null;
+    const acc = accR.status==="fulfilled" ? parseBinanceLs(accR.value) : null;
+    if(pos || acc) return {source:"바이낸스 선물", tf:"1h", pos, acc};
+  }catch(e){}
+  /* 2) Bitget 선물: 포지션 기준 + 계정 기준 */
+  try{
+    const base = "https://api.bitget.com/api/v2/mix/market";
+    const [posR, accR] = await Promise.allSettled([
+      fetchJsonTimeout(`${base}/position-long-short?symbol=${sym}&productType=usdt-futures&period=1h`),
+      fetchJsonTimeout(`${base}/account-long-short?symbol=${sym}&productType=usdt-futures&period=1h`),
+    ]);
+    const pos = posR.status==="fulfilled" ? parseBitgetLs(posR.value, "longShortPositionRatio") : null;
+    const acc = accR.status==="fulfilled" ? parseBitgetLs(accR.value, "longShortAccountRatio") : null;
+    if(pos || acc) return {source:"Bitget 선물", tf:"1h", pos, acc};
+  }catch(e){}
+  /* 3) Gate 선물: 상위 트레이더 포지션 규모 기준 + 전체 계정 기준 */
+  try{
+    const c = sym.replace(/USDT$/,"") + "_USDT";
+    const j = await fetchJsonTimeout(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${encodeURIComponent(c)}&interval=1h&limit=1`);
+    const pos = parseGateLs(j, "top_lsr_size"), acc = parseGateLs(j, "lsr_account");
+    if(pos || acc) return {source:"Gate 선물", tf:"1h", pos, acc};
+  }catch(e){}
+  return null;
+}
+async function loadLongShort(sym){
+  const seq = ++lsReqSeq;
+  state.lsCode = sym;
+  const c = lsCache[sym];
+  if(c && Date.now()-c.at < LS_CACHE_MS){ state.ls = c.data; renderLongShort(); return; }
+  state.ls = undefined; /* 불러오는 중 */
+  renderLongShort();
+  let data = null;
+  try{ data = await fetchLongShort(sym); }catch(e){ data = null; }
+  lsCache[sym] = {at:Date.now(), data};
+  if(seq !== lsReqSeq || state.lsCode !== sym) return; /* 다른 코인으로 넘어갔으면 버림 */
+  state.ls = data;
+  renderLongShort();
+}
+function renderLongShort(){
+  const body = document.getElementById("lsBody"), src = document.getElementById("lsSrc");
+  if(!body) return;
+  const nm = state.lsCode ? escHtml(state.lsCode.replace("USDT","")) : "";
+  const d = state.ls;
+  if(d === undefined){ if(src) src.textContent = "-"; body.innerHTML = `<div class="sub" style="padding:6px 0">불러오는 중…</div>`; return; }
+  if(!d){
+    if(src) src.textContent = "-";
+    body.innerHTML = `<div class="sub" style="padding:6px 0;line-height:1.5">${nm} 선물 미상장 또는 지역/브라우저 API 제한으로 롱/숏 비율을 불러오지 못했어요.</div>`;
+    return;
+  }
+  if(src) src.textContent = `${d.source} · ${d.tf}`;
+  const main = d.pos || d.acc;
+  const mainLbl = d.pos ? "포지션 기준 · 상위 트레이더" : "계정 기준 · 전체 트레이더";
+  const ts = main.ts ? new Date(main.ts) : null;
+  const p2 = x=>String(x).padStart(2,"0");
+  const tsTxt = ts ? `${p2(ts.getUTCHours())}:${p2(ts.getUTCMinutes())} UTC` : "";
+  const bar = (m)=>`<div class="ls-bar"><div class="ls-long" style="width:${m.longPct.toFixed(1)}%"></div><div class="ls-short" style="width:${m.shortPct.toFixed(1)}%"></div></div>
+    <div class="ls-nums mono"><span class="up">롱 ${m.longPct.toFixed(1)}%</span><span class="dn">숏 ${m.shortPct.toFixed(1)}%</span></div>`;
+  let html = `<div class="between" style="margin-top:6px"><span class="sub">${mainLbl}</span><span class="mono" style="font-size:14px;font-weight:800;white-space:nowrap">롱/숏 <span class="${main.ratio>=1?'up':'dn'}">${main.ratio.toFixed(2)}</span></span></div>
+    ${bar(main)}`;
+  if(d.pos && d.acc){
+    const a = d.acc;
+    html += `<div class="sub mono" style="margin-top:7px;padding-top:7px;border-top:1px solid var(--line);white-space:normal">계정 기준 롱 ${a.longPct.toFixed(1)}% · 숏 ${a.shortPct.toFixed(1)}% · 비율 ${a.ratio.toFixed(2)}</div>`;
+  }
+  if(tsTxt) html += `<div class="sub mono" style="margin-top:4px">기준 ${tsTxt}</div>`;
+  body.innerHTML = html;
+}
+
+/* 시장 전체 지표: CoinMarketCap 무료 공개 API(키 불필요) · 10분 localStorage 캐시 · 429/실패 시 캐시 또는 CoinGecko 폴백 */
+const CMC_CACHE_KEY = "cmcCacheV1", CMC_TTL_MS = 10*60*1000;
+let cmcLoading = false;
+function fmtUsdBig(v){
+  if(!(v>0)) return "-";
+  if(v>=1e12) return "$"+(v/1e12).toFixed(2)+"T";
+  if(v>=1e9) return "$"+(v/1e9).toFixed(2)+"B";
+  if(v>=1e6) return "$"+(v/1e6).toFixed(2)+"M";
+  return "$"+v.toLocaleString("en-US",{maximumFractionDigits:0});
+}
+function cmcCacheGet(){ try{ const raw = lsGet(CMC_CACHE_KEY); if(!raw) return null; const c = JSON.parse(raw); return (c && c.data && c.at) ? c : null; }catch(e){ return null; } }
+function cmcCacheSet(data){ try{ lsSet(CMC_CACHE_KEY, JSON.stringify({at:Date.now(), data})); }catch(e){} }
+function altSeasonLabel(v){ if(v>=75) return ["알트 시즌","up"]; if(v<=25) return ["BTC 시즌","dn"]; return ["중립 구간",""]; }
+function parseCmcGlobal(j){
+  const d = j && j.data; if(!d) return null;
+  const q = (d.quote && d.quote.USD) || {};
+  const mcap = parseFloat(q.total_market_cap), chg = parseFloat(q.total_market_cap_yesterday_percentage_change);
+  const btc = parseFloat(d.btc_dominance), btcChg = parseFloat(d.btc_dominance_24h_percentage_change), eth = parseFloat(d.eth_dominance);
+  if(!(mcap>0) && !(btc>0)) return null;
+  return {mcap, mcapChg:isFinite(chg)?chg:null, btcDom:isFinite(btc)?btc:null, btcDomChg:isFinite(btcChg)?btcChg:null, ethDom:isFinite(eth)?eth:null, ts:Date.parse(d.last_updated)||Date.now()};
+}
+function parseCmcAlt(j){
+  const d = j && j.data; if(!d) return null;
+  const idx = parseFloat(d.altcoin_index); if(!isFinite(idx)) return null;
+  return {index:idx, yHigh:parseFloat(d.yearly_high), yLow:parseFloat(d.yearly_low), ts:Date.parse(d.snapshot_time)||Date.now()};
+}
+async function fetchCmc(){
+  const [gR, aR] = await Promise.allSettled([
+    fetchJsonTimeout("https://pro-api.coinmarketcap.com/public-api/v1/global-metrics/quotes/latest?convert=USD", 5000),
+    fetchJsonTimeout("https://pro-api.coinmarketcap.com/public-api/v1/altcoin-season-index/latest", 5000),
+  ]);
+  const gm = gR.status==="fulfilled" ? parseCmcGlobal(gR.value) : null;
+  const as = aR.status==="fulfilled" ? parseCmcAlt(aR.value) : null;
+  if(!gm && !as) return {ok:false};
+  return {ok:true, data:{source:"CoinMarketCap", gm, as}};
+}
+async function fetchGeckoFallback(){
+  try{
+    const j = await fetchJsonTimeout("https://api.coingecko.com/api/v3/global", 5000);
+    const d = j && j.data; if(!d) return null;
+    const mcap = parseFloat(d.total_market_cap && d.total_market_cap.usd);
+    const chg = parseFloat(d.market_cap_change_percentage_24h_usd);
+    const pct = d.market_cap_percentage || {};
+    const btc = parseFloat(pct.btc), eth = parseFloat(pct.eth);
+    if(!(mcap>0)) return null;
+    return {source:"CoinGecko", gm:{mcap, mcapChg:isFinite(chg)?chg:null, btcDom:isFinite(btc)?btc:null, btcDomChg:null, ethDom:isFinite(eth)?eth:null, ts:((+d.updated_at||0)*1000)||Date.now()}, as:null};
+  }catch(e){ return null; }
+}
+function renderCmc(data, mode, cacheAt){
+  const body = document.getElementById("cmcBody"), asOf = document.getElementById("cmcAsOf");
+  if(!body) return;
+  if(mode==="loading"){ if(asOf) asOf.textContent = "-"; body.innerHTML = `<div class="sub" style="padding:4px 0">불러오는 중…</div>`; return; }
+  if(mode==="error" || !data){ if(asOf) asOf.textContent = "-"; body.innerHTML = `<div class="sub" style="padding:4px 0;line-height:1.5">CMC 무료 한도 초과 · 잠시 후 새로고침</div>`; return; }
+  const p = x=>String(x).padStart(2,"0");
+  const gm = data.gm, as = data.as;
+  if(asOf){
+    if(mode==="stale" && cacheAt){ const dt = new Date(cacheAt); asOf.textContent = `캐시 · ${p(dt.getHours())}:${p(dt.getMinutes())}`; }
+    else if(gm && gm.ts){ const dt = new Date(gm.ts); asOf.textContent = `${data.source} · ${p(dt.getUTCHours())}:${p(dt.getUTCMinutes())} UTC`; }
+    else asOf.textContent = data.source || "CoinMarketCap";
+  }
+  let boxes = "";
+  if(gm){
+    const c = gm.mcapChg;
+    boxes += `<div class="cmc-box"><div class="k">전체 시가총액</div><div class="v">${fmtUsdBig(gm.mcap)}</div><div class="d ${c==null?'':(c>=0?'up':'dn')}">${c==null?'-':(c>=0?'▲ ':'▼ ')+Math.abs(c).toFixed(2)+'%'}</div></div>`;
+    const b = gm.btcDomChg;
+    boxes += `<div class="cmc-box"><div class="k">BTC 도미넌스</div><div class="v">${gm.btcDom==null?'-':gm.btcDom.toFixed(2)+'%'}</div><div class="d ${b==null?'':(b>=0?'up':'dn')}">${b==null?'-':(b>=0?'+':'')+b.toFixed(2)+'%p'}</div></div>`;
+  } else {
+    boxes += `<div class="cmc-box"><div class="k">전체 시가총액</div><div class="v">-</div><div class="d">-</div></div>`;
+    boxes += `<div class="cmc-box"><div class="k">BTC 도미넌스</div><div class="v">-</div><div class="d">-</div></div>`;
+  }
+  if(as){
+    const [lbl, cls] = altSeasonLabel(as.index);
+    boxes += `<div class="cmc-box"><div class="k">알트 시즌 지수</div><div class="v">${as.index.toFixed(0)}</div><div class="d ${cls}"${cls?'':' style="color:var(--gold)"'}>${lbl}</div></div>`;
+  } else {
+    boxes += `<div class="cmc-box"><div class="k">알트 시즌 지수</div><div class="v">-</div><div class="d">${data.source==="CoinGecko"?"CMC 한도":"-"}</div></div>`;
+  }
+  const foot = [];
+  if(gm && gm.ethDom!=null) foot.push(`ETH 도미넌스 ${gm.ethDom.toFixed(2)}%`);
+  if(as && isFinite(as.yHigh)) foot.push(`알트시즌 연 고 ${as.yHigh.toFixed(0)} · 연 저 ${isFinite(as.yLow)?as.yLow.toFixed(0):"-"}`);
+  if(mode==="stale") foot.push("캐시 표시");
+  else if(data.source==="CoinGecko") foot.push("CoinGecko 대체");
+  body.innerHTML = `<div class="cmc-grid">${boxes}</div>${foot.length?`<div class="sub" style="margin-top:7px">${escHtml(foot.join(" · "))}</div>`:""}`;
+}
+async function loadCmc(force){
+  if(cmcLoading) return;
+  const el = document.getElementById("cmcBody"); if(!el) return;
+  const c = cmcCacheGet();
+  if(!force && c && Date.now()-c.at < CMC_TTL_MS){ renderCmc(c.data, null, c.at); return; }
+  cmcLoading = true;
+  renderCmc(null, "loading");
+  let data = null, staleAt = null;
+  try{ const r = await fetchCmc(); if(r.ok){ data = r.data; cmcCacheSet(data); } }catch(e){}
+  if(!data){
+    const g = await fetchGeckoFallback();
+    if(g) data = g;
+    else if(c){ data = c.data; staleAt = c.at; }
+  }
+  cmcLoading = false;
+  if(data) renderCmc(data, staleAt ? "stale" : null, staleAt);
+  else renderCmc(null, "error");
 }
 
 function fmtVol(v){ if(v==null||isNaN(v)) return "-"; if(v>=1e9) return "$"+(v/1e9).toFixed(2)+"B"; if(v>=1e6) return "$"+(v/1e6).toFixed(2)+"M"; if(v>=1e3) return "$"+(v/1e3).toFixed(1)+"K"; return "$"+Number(v).toFixed(2); }
@@ -683,7 +924,7 @@ function panByPixels(dx, startOffset){
   wrap.addEventListener("touchcancel", ()=>{ tDrag=null; pinch=null; }, {passive:false});
 })();
 
-/* 공통 데이터 캐시: 24h ticker 전체와 종목별 완료 일봉 90개(highCard 스캔·물량 스캔·급등락 카드가 함께 재사용) */
+/* 공통 데이터 캐시: 24h ticker 전체와 종목별 완료 일봉 90개(물량 스캔·차트·전고점 배지가 함께 재사용) */
 let tickersPromise = null;
 function getTickers24h(force){
   const c = state.tickers;
@@ -810,10 +1051,25 @@ function renderScan(){
   el.querySelectorAll(".scan-item").forEach(it=>it.onclick=()=>loadCoin(it.dataset.code));
 }
 
-/* 일봉 전고점 돌파 카드: 직전 90일(완료 일봉) 종가·꼬리 고점 대비 현재가 분류 */
+/* 전날 일봉 기준 상승 카드: 전날 완료된 UTC 일봉의 고가·종가 대비 현재 위치 분류 */
 const HIGH_MIN_QV = 2e6, HIGH_BATCH = 8;
-const HIGH_SUB_DEFAULT = "직전 90일 일봉 기준 · 24h $2M+";
+const HIGH_SUB_DEFAULT = "전일 완료 일봉 고가·종가 대비 · 스테이블 제외 · $2M+";
 function highSubText(txt){ const el = document.getElementById("highSub"); if(el) el.textContent = txt; }
+function fmtUtcDate(ms){ const d = new Date(ms); const p = x=>String(x).padStart(2,"0"); return `${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}`; }
+/* 종목별 1d 3봉을 받아 마지막 '완료된' 일봉(closeTime < now)을 고른다. 마지막 봉이 진행 중이면 그 앞 봉 */
+async function fetchPrevDaily(sym){
+  const r = await fetch(`${BASE}/api/v3/klines?symbol=${sym}&interval=1d&limit=3`, {cache:"no-store"});
+  if(!r.ok) throw new Error("klines "+r.status);
+  const dk = await r.json();
+  if(!Array.isArray(dk) || dk.length < 2) return null; /* 전날 일봉이 없는 신규 상장 종목 제외 */
+  const now = Date.now();
+  let prev = null;
+  for(let i=dk.length-1; i>=0; i--){ if(+dk[i][6] < now){ prev = dk[i]; break; } }
+  if(!prev) prev = dk[dk.length-2];
+  const prevHigh = parseFloat(prev[2]), prevClose = parseFloat(prev[4]);
+  if(!(prevHigh>0) || !(prevClose>0)) return null;
+  return {prevHigh, prevClose, openTime:+prev[0]};
+}
 async function runHighScan(auto, force){
   if(state.highScanning) return;
   state.highScanning = true;
@@ -829,29 +1085,30 @@ async function runHighScan(auto, force){
       const batch = cands.slice(i,i+HIGH_BATCH);
       const res = await Promise.all(batch.map(async t=>{
         try{
-          const prev = await getDaily90(t.symbol, !!force);
-          if(!prev) return null; /* 90일 미만 단기 상장 제외 */
-          const closeHigh = Math.max(...prev.map(x=>x.c));
-          const wickHigh = Math.max(...prev.map(x=>x.h));
+          const prev = await fetchPrevDaily(t.symbol);
+          if(!prev) return null;
           const lp = +t.lastPrice;
-          if(!(lp>0) || !(closeHigh>0)) return null;
-          const kind = lp>wickHigh ? "tail" : (lp>closeHigh ? "close" : (lp>=closeHigh*0.99 ? "near" : null));
-          if(!kind) return null;
-          return {code:t.symbol, name:t.symbol.replace("USDT",""), price:lp, pct24:+t.priceChangePercent, qv:+t.quoteVolume/1e6, closeHigh, wickHigh, kind, highDiff:(lp/closeHigh-1)*100};
+          if(!(lp>0)) return null;
+          const {prevHigh, prevClose} = prev;
+          if(!(lp > prevClose)) return null; /* 전날 종가보다 오른 종목만 */
+          const kind = lp > prevHigh ? "break" : "up";
+          return {code:t.symbol, name:t.symbol.replace("USDT",""), price:lp, pct24:+t.priceChangePercent, qv:+t.quoteVolume/1e6,
+            prevHigh, prevClose, prevDate:fmtUtcDate(prev.openTime), kind,
+            closeDiff:(lp/prevClose-1)*100, highDiff:(lp/prevHigh-1)*100};
         }catch(e){ return null; }
       }));
       res.forEach(x=>{ if(x) items.push(x); });
       highSubText(`스캔 중... ${Math.min(cands.length, i+HIGH_BATCH)}/${cands.length}`);
     }
-    const ord = {tail:0, close:1, near:2};
-    items.sort((a,b)=>(ord[a.kind]-ord[b.kind])||(b.highDiff-a.highDiff));
+    const ord = {break:0, up:1};
+    items.sort((a,b)=>(ord[a.kind]-ord[b.kind])||(b.closeDiff-a.closeDiff));
     state.high = {items, total:cands.length, at:new Date()};
     renderHigh();
   }catch(e){
     failed = true;
     if(!state.high){
       const el = document.getElementById("highList");
-      if(el) el.innerHTML = `<div class="sub" style="padding:8px 2px">전고점 목록을 불러오지 못했어요. 잠시 후 ‘스캔’을 다시 눌러 주세요.</div>`;
+      if(el) el.innerHTML = `<div class="sub" style="padding:8px 2px">전날 일봉 목록을 불러오지 못했어요. 잠시 후 ‘스캔’을 다시 눌러 주세요.</div>`;
     }
   }finally{
     state.highScanning = false;
@@ -865,27 +1122,25 @@ function renderHigh(){
   const p = x=>String(x).padStart(2,"0");
   const asOf = document.getElementById("highAsOf");
   if(asOf) asOf.textContent = `${p(h.at.getHours())}:${p(h.at.getMinutes())} 갱신`;
-  const nBreak = h.items.filter(x=>x.kind!=="near").length, nNear = h.items.length - nBreak;
+  const nBreak = h.items.filter(x=>x.kind==="break").length, nUp = h.items.length - nBreak;
   const cnt = document.getElementById("highCounts");
-  if(cnt) cnt.textContent = `돌파 ${nBreak} · 근접 ${nNear}`;
-  if(!h.items.length){ el.innerHTML = `<div class="sub" style="padding:8px 2px">현재 90일 일봉 전고점 돌파·근접 종목이 없어요.</div>`; return; }
+  if(cnt) cnt.textContent = `고점돌파 ${nBreak} · 상승 ${nUp}`;
+  if(!h.items.length){ el.innerHTML = `<div class="sub" style="padding:8px 2px">전일 종가보다 오른 종목이 없어요.</div>`; return; }
   const f = state.highFilter;
-  const rows = h.items.filter(x=>f==="all"||(f==="break"?x.kind!=="near":x.kind==="near"));
-  if(!rows.length){ el.innerHTML = `<div class="sub" style="padding:8px 2px">${f==="break"?"돌파":"1% 근접"} 종목이 없어요.</div>`; return; }
-  const badgeOf = r => r.kind==="tail"
-    ? `<span class="badge badge-green" style="padding:1px 6px;font-size:10px">꼬리돌파</span>`
-    : (r.kind==="close"
-      ? `<span class="badge badge-gold" style="padding:1px 6px;font-size:10px">종가돌파</span>`
-      : `<span class="badge badge-blue" style="padding:1px 6px;font-size:10px">1% 근접</span>`);
-  const head = `<div class="sub" style="padding:2px 2px 4px">전체 ${h.items.length}종 · 스캔 ${h.total}종</div>`;
+  const rows = h.items.filter(x=>f==="all"||(f==="break"?x.kind==="break":x.kind==="up"));
+  if(!rows.length){ el.innerHTML = `<div class="sub" style="padding:8px 2px">${f==="break"?"전일고가 돌파":"전일종가 상승"} 종목이 없어요.</div>`; return; }
+  const badgeOf = r => r.kind==="break"
+    ? `<span class="badge badge-green" style="padding:1px 6px;font-size:10px">전일고가돌파</span>`
+    : `<span class="badge badge-gold" style="padding:1px 6px;font-size:10px">전일종가↑</span>`;
+  const head = `<div class="sub" style="padding:2px 2px 4px">전일(${escHtml(h.items[0].prevDate)} UTC) 일봉 기준 · 전체 ${h.items.length}종 · 스캔 ${h.total}종</div>`;
   el.innerHTML = head + rows.map(r=>`<div class="scan-item ${r.code===state.code?'active':''}" data-code="${escHtml(r.code)}">
     <div style="min-width:0">
       <div class="row" style="gap:5px;flex-wrap:wrap"><span style="font-size:14px;font-weight:800">${escHtml(r.name)}</span>${badgeOf(r)}${wbadgeHtml(warnOf(r.code))}</div>
-      <div class="sub mono">${fmtP(r.price)} · 전고 ${fmtP(r.closeHigh)}${r.kind==="tail"?` <span style="color:var(--muted)">(꼬리 ${fmtP(r.wickHigh)})</span>`:""}</div>
+      <div class="sub mono">${fmtP(r.price)} · 전일 고 ${fmtP(r.prevHigh)} · 종 ${fmtP(r.prevClose)}</div>
     </div>
     <div class="mover-arc">
-      <div class="arc-pct mono ${r.highDiff>=0?'up':'dn'}">${fmtPct(r.highDiff)}</div>
-      <div class="arc-qv mono">24h <span class="${r.pct24>=0?'up':'dn'}">${fmtPct(r.pct24)}</span></div>
+      <div class="arc-pct mono up" style="font-size:13px;white-space:nowrap">전일종가 ${fmtPct(r.closeDiff)}</div>
+      <div class="arc-qv mono" style="white-space:nowrap">전일고가 <span class="${r.kind==='break'?'up':''}">${fmtPct(r.highDiff)}</span></div>
     </div>
   </div>`).join("");
   el.querySelectorAll(".scan-item").forEach(it=>it.onclick=()=>{
@@ -915,6 +1170,7 @@ async function refreshAll(){
     const jobs = Promise.allSettled([
       loadWarnings(),
       loadFng(),
+      loadCmc(true),
       loadCoin(state.code),
       loadMovers(false, true),
       (async ()=>{ for(let k=0;k<3;k++){ await waitIdle(()=>state.highScanning); const prev = state.high; await runHighScan(false, true); if(state.high !== prev) return; } })(),
@@ -937,6 +1193,7 @@ window.addEventListener("resize", drawChart);
 renderWatchlist();
 renderFavList();
 loadFng();
+loadCmc();
 loadWarnings();
 loadMovers();
 loadCoin("HOMEUSDT");
