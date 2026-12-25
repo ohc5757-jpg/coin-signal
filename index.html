@@ -45,6 +45,7 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 .iv-strip .chip.sm{height:29px;padding:0 7px;font-size:11.5px}
 .iv-strip .chip.sm.active{font-weight:800}
 .bb-chip.active{border-color:rgba(167,139,250,.75);background:rgba(139,92,246,.18);color:#c4b5fd}
+.vwap-chip.active{border-color:rgba(232,121,249,.75);background:rgba(217,70,239,.18);color:#f0abfc}
 .badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
 .badge-red{border-color:rgba(244,63,94,.45);background:var(--red-dim);color:#fb7185}
 .badge-green{border-color:rgba(34,197,94,.45);background:var(--green-dim);color:#4ade80}
@@ -216,6 +217,7 @@ canvas{display:block;width:100%}
     <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px" id="zoomStrip">
       <span class="sub" id="zoomInfo" style="margin-right:auto">60봉 보기</span>
       <button class="chip sm bb-chip" id="bbBtn" type="button" aria-pressed="true" title="볼린저 밴드 (20, 2σ) 표시">BB</button>
+      <button class="chip sm vwap-chip" id="vwapBtn" type="button" aria-pressed="true" title="VWAP (거래량 가중 평균가) 표시 · 장중 UTC 00:00 리셋 / 일봉 20일">VWAP</button>
       <button class="chip sm zbtn" id="zoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
       <button class="chip sm zbtn" id="zoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
       <button class="chip sm zbtn" id="zoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
@@ -229,6 +231,7 @@ canvas{display:block;width:100%}
     <div class="legend-row">
       <span><i class="dot" style="background:#f59e0b"></i>EMA20</span>
       <span><i class="dot" style="background:#38bdf8"></i>EMA60</span>
+      <span id="vwapLegend"><i class="dot" style="background:#e879f9"></i><span id="vwapLegendTxt">VWAP</span></span>
       <span id="bbLegend"><i class="dot" style="background:#a78bfa"></i>BB 20, 2σ (상/하)</span>
       <span><i class="dot" style="background:#d8a94c"></i>90일 전고점</span>
       <span><i class="dot" style="background:#22c55e"></i>1차 매수</span>
@@ -358,6 +361,7 @@ const state = {
   viewCount: 60,
   viewOffset: 0,
   bb: lsGet("cbb") !== "0",
+  vwap: lsGet("cvwap") !== "0",
 };
 function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const WARN_ICON = {danger:"🚨", warn:"⚠️", info:"ℹ️"};
@@ -407,6 +411,30 @@ function bollinger(cs, n=20, k=2){
   }
   return {mid, up, lo};
 }
+/* VWAP: 실제 OHLCV(HA 아님) 기준. 장중=UTC 00:00 일일 리셋 누적, 일봉=20일 롤링 */
+function vwapCalc(arr, iv){
+  const n = arr.length, out = Array(n).fill(null);
+  const bvOf = b => (b.bv!=null && isFinite(b.bv) && b.bv>0) ? b.bv : 0;
+  const tpOf = b => (b.h + b.l + b.c) / 3;
+  if (iv === "1d") {
+    for (let i = 19; i < n; i++) {
+      let sp = 0, sv = 0;
+      for (let j = i - 19; j <= i; j++) { const bv = bvOf(arr[j]); if (bv > 0) { sp += tpOf(arr[j]) * bv; sv += bv; } }
+      if (sv > 0) out[i] = sp / sv;
+    }
+    return out;
+  }
+  let sp = 0, sv = 0, day = null;
+  for (let i = 0; i < n; i++) {
+    const b = arr[i];
+    const dk = Math.floor(b.ts / 86400000);
+    if (dk !== day) { day = dk; sp = 0; sv = 0; }
+    const bv = bvOf(b);
+    if (bv > 0) { sp += tpOf(b) * bv; sv += bv; }
+    if (sv > 0) out[i] = sp / sv;
+  }
+  return out;
+}
 function rsi(cs,n=14){ if(cs.length<n+1) return cs.map(()=>50); let g=[],l=[]; for(let i=1;i<cs.length;i++){g.push(Math.max(cs[i]-cs[i-1],0)); l.push(Math.max(cs[i-1]-cs[i],0));} let ag=g.slice(0,n).reduce((a,b)=>a+b,0)/n, al=l.slice(0,n).reduce((a,b)=>a+b,0)/n; const out=Array(n).fill(null).concat([al===0?100:100-100/(1+ag/al)]); for(let i=n;i<g.length;i++){ag=(ag*(n-1)+g[i])/n; al=(al*(n-1)+l[i])/n; out.push(al===0?100:100-100/(1+ag/al));} return out; }
 function fngLabel(v){ if(v<=24)return"극단공포"; if(v<=44)return"공포"; if(v<=55)return"중립"; if(v<=75)return"탐욕"; return"극단탐욕"; }
 function fmtDate(ms, iv){ const d=new Date(ms+9*3600*1000); const p=x=>String(x).padStart(2,"0"); return iv==="1d"?`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}`:`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
@@ -415,7 +443,7 @@ async function getKlines(sym, iv, lim){
   const r = await fetch(`${BASE}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${lim}`);
   if (!r.ok) throw new Error("시세 조회 실패 ("+r.status+")");
   const raw = await r.json(), now = Date.now();
-  return raw.map(k => ({ts:+k[0], open:+k[6]>=now, d:fmtDate(+k[0],iv), o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[7]}));
+  return raw.map(k => ({ts:+k[0], open:+k[6]>=now, d:fmtDate(+k[0],iv), o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[7], bv:+k[5]}));
 }
 
 function renderWatchlist(){
@@ -833,6 +861,10 @@ function drawChart(){
   document.getElementById("chartTitle").textContent = `${state.coin.sym.replace("USDT","")} 차트 · ${IV_LABEL[iv]||iv} · HA`;
   const cs = raw.map(x=>x.c), e20 = ema(cs,20), e60 = ema(cs,60), rr = rsi(cs,14), bb = bollinger(cs,20,2);
   const bbOn = !!state.bb;
+  const vwapOn = !!state.vwap;
+  const vwAll = vwapCalc(raw, iv);
+  const vwLbl = iv === "1d" ? "VWAP(20)" : "VWAP";
+  const vwl = document.getElementById("vwapLegendTxt"); if (vwl) vwl.textContent = iv === "1d" ? "VWAP(20)" : "VWAP (당일 UTC)";
   const total = raw.length;
   if (!total) return;
   const cv0 = clampView();
@@ -840,6 +872,7 @@ function drawChart(){
   const end = total - vo, start = end - vc;
   const view = raw.slice(start, end), viewHa = haAll.slice(start, end), v20 = e20.slice(start, end), v60 = e60.slice(start, end), vr = rr.slice(start, end);
   const vbbU = bb.up.slice(start, end), vbbM = bb.mid.slice(start, end), vbbL = bb.lo.slice(start, end);
+  const vvw = vwAll.slice(start, end);
   const zi = document.getElementById("zoomInfo");
   if (zi) zi.textContent = `${vc}봉 보기${vo>0?` · +${vo}봉 전`:''}`;
   const dpr = Math.min(window.devicePixelRatio||1,2);
@@ -856,6 +889,7 @@ function drawChart(){
   let lo=Math.min(...viewHa.map(b=>b.l)), hi=Math.max(...viewHa.map(b=>b.h));
   [state.coin.ch90,state.coin.buy1,state.coin.stop].forEach(p=>{ if(p>lo*0.85&&p<hi*1.15){lo=Math.min(lo,p);hi=Math.max(hi,p);} });
   if (bbOn) [vbbU, vbbL].forEach(arr=>arr.forEach(v=>{ if(v!=null && isFinite(v)){ lo=Math.min(lo,v); hi=Math.max(hi,v); } }));
+  if (vwapOn) { const baseR=Math.max(hi-lo,1e-9), capR=baseR*0.3; vvw.forEach(v=>{ if(v==null || !isFinite(v)) return; if(v<lo) lo=Math.max(v, lo-capR); else if(v>hi) hi=Math.min(v, hi+capR); }); }
   const rng=Math.max(hi-lo,1e-9), yOf=v=>pT+(1-(v-lo)/rng)*ch, sx=cw/view.length, xOf=i=>pL+i*sx+sx/2;
   ctx.strokeStyle="#192232"; for(let g=0;g<=4;g++){const gy=pT+ch*g/4; ctx.beginPath();ctx.moveTo(pL,gy);ctx.lineTo(W-pR,gy);ctx.stroke(); ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace";ctx.fillText(fmtP(hi-rng*g/4).replace("$",""),W-pR+4,gy+3);}
   [[state.coin.ch90,"#d8a94c","전고"],[state.coin.buy1,"#22c55e","1차"],[state.coin.stop,"#f43f5e","손절"]].forEach(([p,col,lbl])=>{const y=yOf(p); if(y<pT||y>H-pB) return; ctx.save();ctx.strokeStyle=col;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pL,y);ctx.lineTo(W-pR,y);ctx.stroke();ctx.restore(); ctx.fillStyle=col;ctx.fillRect(W-pR+2,y-7,28,14);ctx.fillStyle="#081018";ctx.font="bold 9px sans-serif";ctx.fillText(lbl,W-pR+5,y+3);});
@@ -879,6 +913,15 @@ function drawChart(){
   const bw=Math.max(2,Math.min(8,sx*0.65));
   viewHa.forEach((b,i)=>{const x=xOf(i),col=b.c>=b.o?"#22c55e":"#f43f5e"; ctx.strokeStyle=col;ctx.globalAlpha=b.open?0.55:0.95; ctx.beginPath();ctx.moveTo(x,yOf(b.h));ctx.lineTo(x,yOf(b.l));ctx.stroke(); ctx.fillStyle=col;ctx.fillRect(x-bw/2,Math.min(yOf(b.o),yOf(b.c)),bw,Math.max(1.5,Math.abs(yOf(b.c)-yOf(b.o)))); ctx.globalAlpha=1;});
   [[v20,"#f59e0b"],[v60,"#38bdf8"]].forEach(([arr,col])=>{ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();arr.forEach((v,i)=>i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)));ctx.stroke();});
+  if (vwapOn) {
+    const vi=[]; for(let i=0;i<view.length;i++) if(vvw[i]!=null && isFinite(vvw[i])) vi.push(i);
+    if (vi.length) {
+      ctx.save(); ctx.beginPath(); ctx.rect(pL, pT, cw, ch); ctx.clip();
+      ctx.strokeStyle="#e879f9"; ctx.lineWidth=1.7; ctx.lineJoin="round"; ctx.setLineDash([]);
+      ctx.beginPath(); vi.forEach((i,k)=> k===0 ? ctx.moveTo(xOf(i),yOf(vvw[i])) : ctx.lineTo(xOf(i),yOf(vvw[i])));
+      ctx.stroke(); ctx.restore();
+    }
+  }
   ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace"; [0,Math.floor(view.length/2),view.length-1].forEach(i=>ctx.fillText(view[i].d,Math.min(W-pR-46,Math.max(pL,xOf(i)-20)),H-5));
   const vT=8,vB=VH-6,vH=vB-vT;
   const vmax=Math.max(...view.map(b=>b.v),1e-9);
@@ -892,7 +935,7 @@ function drawChart(){
   rtx.strokeStyle="#f59e0b";rtx.lineWidth=1.4;rtx.beginPath();let st=false;vr.forEach((v,i)=>{if(v==null)return; if(!st){rtx.moveTo(xOf(i),ry(v));st=true;}else rtx.lineTo(xOf(i),ry(v));});rtx.stroke();
   rtx.fillStyle="#8a9bb3";rtx.font="10px sans-serif";rtx.fillText(`RSI 14 (${(vr[vr.length-1]||50).toFixed(1)})`,pL+4,10);
   const tip=document.getElementById("chartTip");
-  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx],hb=viewHa[idx];tip.style.display="block";const bbTxt=bbOn&&vbbU[idx]!=null?`<br>BB 상 ${fmtP(vbbU[idx])} · 하 ${fmtP(vbbL[idx])}`:"";tip.innerHTML=`${b.d} · HA<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}<br>HA 시 ${fmtP(hb.o)} → 종 ${fmtP(hb.c)}${bbTxt}<br>V: ${fmtVol(b.v)}`;};
+  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx],hb=viewHa[idx];tip.style.display="block";const bbTxt=bbOn&&vbbU[idx]!=null?`<br>BB 상 ${fmtP(vbbU[idx])} · 하 ${fmtP(vbbL[idx])}`:"";const vwapTxt=vwapOn&&vvw[idx]!=null?`<br>${vwLbl} ${fmtP(vvw[idx])}`:"";tip.innerHTML=`${b.d} · HA<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}${vwapTxt}<br>HA 시 ${fmtP(hb.o)} → 종 ${fmtP(hb.c)}${bbTxt}<br>V: ${fmtVol(b.v)}`;};
   cc.onpointerleave=()=>{tip.style.display="none";};
 }
 
@@ -1237,9 +1280,17 @@ function applyBbBtn(){
   const lg = document.getElementById("bbLegend"); if(lg) lg.style.display = state.bb ? "" : "none";
 }
 document.getElementById("bbBtn").onclick = ()=>{ state.bb = !state.bb; lsSet("cbb", state.bb ? "1" : "0"); applyBbBtn(); drawChart(); };
+function applyVwapBtn(){
+  const b = document.getElementById("vwapBtn"); if(!b) return;
+  b.classList.toggle("active", !!state.vwap);
+  b.setAttribute("aria-pressed", state.vwap ? "true" : "false");
+  const lg = document.getElementById("vwapLegend"); if(lg) lg.style.display = state.vwap ? "" : "none";
+}
+document.getElementById("vwapBtn").onclick = ()=>{ state.vwap = !state.vwap; lsSet("cvwap", state.vwap ? "1" : "0"); applyVwapBtn(); drawChart(); };
 window.addEventListener("resize", drawChart);
 
 applyBbBtn();
+applyVwapBtn();
 renderWatchlist();
 renderFavList();
 loadFng();
