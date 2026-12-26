@@ -1123,7 +1123,13 @@ function paintChart(m, cfg){
   ctx.clearRect(0,0,W,H); vtx.clearRect(0,0,W,VH); rtx.clearRect(0,0,W,RH);
   const cw=Math.max(1,W-pL-pR), ch=Math.max(1,H-pT-pB);
   let lo=Math.min(...viewHa.map(b=>b.l)), hi=Math.max(...viewHa.map(b=>b.h));
-  [state.coin.ch90,state.coin.buy1,state.coin.stop].forEach(p=>{ if(p>lo*0.85&&p<hi*1.15){lo=Math.min(lo,p);hi=Math.max(hi,p);} });
+  if (cfg.mode === "fs") {
+    /* 전체화면: 보이는 캔들 범위에서 가까운(±6%) 기준선만 포함 — 먼 손절/매수선이 캔들 높이를 눌러버리지 않도록 */
+    const baseLo = lo, baseHi = hi, band = Math.max(baseHi - baseLo, 1e-9) * 0.06;
+    [state.coin.ch90,state.coin.buy1,state.coin.stop].forEach(p=>{ if (isFinite(p) && p >= baseLo - band && p <= baseHi + band) { lo = Math.min(lo, p); hi = Math.max(hi, p); } });
+  } else {
+    [state.coin.ch90,state.coin.buy1,state.coin.stop].forEach(p=>{ if(p>lo*0.85&&p<hi*1.15){lo=Math.min(lo,p);hi=Math.max(hi,p);} });
+  }
   if (bbOn) [vbbU, vbbL].forEach(arr=>arr.forEach(v=>{ if(v!=null && isFinite(v)){ lo=Math.min(lo,v); hi=Math.max(hi,v); } }));
   if (vwapOn) { const baseR=Math.max(hi-lo,1e-9), capR=baseR*0.3; vvw.forEach(v=>{ if(v==null || !isFinite(v)) return; if(v<lo) lo=Math.max(v, lo-capR); else if(v>hi) hi=Math.min(v, hi+capR); }); }
   const rng=Math.max(hi-lo,1e-9), yOf=v=>pT+(1-(v-lo)/rng)*ch, sx=cw/view.length, xOf=i=>pL+i*sx+sx/2;
@@ -1293,7 +1299,7 @@ function drawFsChart(m){
   if (H < 110) { VH = Math.max(34, Math.round(Ht * 0.13)); RH = Math.max(50, Math.round(Ht * 0.19)); H = Math.max(90, Ht - VH - RH - 2); }
   const cc = document.getElementById("fsCandleCanvas"), vcEl = document.getElementById("fsVolCanvas"), rc = document.getElementById("fsRsiCanvas");
   const cross = (fsCross && fsCross.idx >= 0 && fsCross.idx < m.view.length) ? fsCross : null;
-  paintChart(m, {cc, vcEl, rc, tip:null, W, H, VH, RH, pL:FS_PL, pR:FS_PR, pT:16, pB:22, F:1.2, maxBw:14, maxDpr:3, mode:"fs", cross, xTickFracs:[0,0.25,0.5,0.75,1]});
+  paintChart(m, {cc, vcEl, rc, tip:null, W, H, VH, RH, pL:FS_PL, pR:FS_PR, pT:16, pB:22, F:1.2, maxBw:14, maxDpr:3, mode:"fs", cross, xTickFracs:[0,0.5,1]});
   syncFsControls(m);
   const tip = document.getElementById("fsTip");
   if (cross) {
