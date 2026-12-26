@@ -145,6 +145,34 @@ canvas{display:block;width:100%}
 .err{background:var(--red-dim);border:1px solid rgba(244,63,94,.4);color:#fda4af;padding:10px 12px;border-radius:12px;font-size:12.5px;display:none}
 .disclaimer{font-size:11px;color:var(--muted);text-align:center;line-height:1.45;padding:4px}
 .loading{opacity:.55;pointer-events:none}
+/* 전체화면 차트 확대 모드 */
+.chip.sm.fs-open-btn{height:28px;padding:0 9px;border-color:rgba(216,169,76,.55);background:var(--gold-dim);color:var(--gold);font-weight:800;font-size:11.5px;white-space:nowrap}
+.chip.sm.fs-open-btn:active,.chip.sm.fs-open-btn[aria-expanded="true"]{background:rgba(216,169,76,.28)}
+html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;touch-action:none}
+#fsModal{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;background:var(--bg);width:100vw;height:100vh;height:100dvh;max-height:100dvh;overflow:hidden;overscroll-behavior:contain;box-sizing:border-box;
+  padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+#fsModal.open{display:flex}
+#fsModal .fs-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto;min-height:34px}
+#fsModal .fs-top>div{min-width:0;flex:1 1 auto}
+#fsModal .fs-sym{font-size:17px;font-weight:800;line-height:1.1}
+#fsModal .fs-price{font-size:14px;font-weight:800;font-family:var(--mono)}
+#fsModal .fs-chg{font-size:11.5px;font-weight:800;font-family:var(--mono)}
+#fsModal .fs-meta{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fsCloseBtn{flex:0 0 auto;height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(244,63,94,.5);background:var(--red-dim);color:#fda4af;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+#fsCloseBtn:active{background:rgba(244,63,94,.28)}
+#fsModal .fs-controls{flex:0 0 auto;margin-top:4px;display:flex;flex-direction:column;gap:4px}
+#fsIvStrip{display:flex;gap:4px;overflow-x:auto;padding-bottom:1px;scrollbar-width:none}
+#fsIvStrip::-webkit-scrollbar{display:none}
+#fsIvStrip .chip.sm{height:27px;padding:0 8px;font-size:11.5px;min-width:32px;justify-content:center}
+.fs-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.fs-row .chip.sm{height:27px;padding:0 6px;font-size:11px}
+.fs-row .zbtn{min-width:28px;height:27px;padding:0 4px;font-size:14px}
+.fs-zoominfo{margin-left:auto;font-size:10.5px;font-weight:700;white-space:nowrap;color:var(--gold)}
+.fs-chart-wrap{position:relative;flex:1 1 auto;min-height:0;margin-top:4px;background:#0b1019;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;cursor:crosshair}
+.fs-chart-wrap.dragging{cursor:grabbing}
+.fs-chart-wrap canvas{display:block;width:100%}
+#fsTip{position:absolute;top:6px;left:6px;pointer-events:none;background:rgba(12,18,29,.94);border:1px solid rgba(216,169,76,.45);border-radius:8px;padding:5px 8px;font-size:10.5px;line-height:1.45;font-family:var(--mono);color:var(--text);display:none;max-width:min(330px,calc(100% - 12px));z-index:3;white-space:normal;word-break:break-word}
+.fs-legend{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:3px 9px;font-size:10px;color:var(--muted);padding:4px 2px 0;line-height:1.3}
 </style>
 </head>
 <body>
@@ -196,7 +224,10 @@ canvas{display:block;width:100%}
 
   <div class="card">
     <div class="between wrap-flex">
-      <div class="title" id="chartTitle">차트 · 1시간봉 · HA</div>
+      <div class="row" style="gap:6px;flex:0 0 auto">
+        <div class="title" id="chartTitle">차트 · 1시간봉 · HA</div>
+        <button class="chip sm fs-open-btn" id="fsOpenBtn" type="button" title="차트를 화면 가득 크게 보기" aria-label="차트 전체화면 확대" aria-expanded="false">⛶ 확대</button>
+      </div>
       <div class="row iv-strip" id="ivStrip">
         <button class="chip sm" data-iv="5m" type="button">5분봉</button>
         <button class="chip sm" data-iv="15m" type="button">15분봉</button>
@@ -391,6 +422,61 @@ canvas{display:block;width:100%}
   </div>
 </div>
 
+<div id="fsModal" role="dialog" aria-modal="true" aria-label="전체화면 차트" aria-hidden="true">
+  <div class="fs-top">
+    <div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <span class="fs-sym" id="fsSym">-</span>
+        <span class="badge badge-gold" id="fsTf" style="padding:2px 7px;font-size:10.5px">-</span>
+        <span class="fs-price" id="fsPrice">-</span>
+        <span class="fs-chg" id="fsChg">-</span>
+      </div>
+      <div class="fs-meta" id="fsMeta">-</div>
+    </div>
+    <button id="fsCloseBtn" type="button" aria-label="전체화면 차트 닫기">✕ 닫기</button>
+  </div>
+  <div class="fs-controls">
+    <div id="fsIvStrip">
+      <button class="chip sm" data-iv="5m" type="button">5m</button>
+      <button class="chip sm" data-iv="15m" type="button">15m</button>
+      <button class="chip sm" data-iv="30m" type="button">30m</button>
+      <button class="chip sm active" data-iv="1h" type="button">1h</button>
+      <button class="chip sm" data-iv="4h" type="button">4h</button>
+      <button class="chip sm" data-iv="1d" type="button">1d</button>
+      <button class="chip sm" data-iv="1w" type="button">1w</button>
+      <button class="chip sm" data-iv="1M" type="button">1M</button>
+    </div>
+    <div class="fs-row">
+      <button class="chip sm bb-chip" id="fsBbBtn" type="button" aria-pressed="true" title="볼린저 밴드 (20, 2σ) 표시">BB</button>
+      <button class="chip sm vwap-chip" id="fsVwapBtn" type="button" aria-pressed="true" title="VWAP (거래량 가중 평균가) 표시">VWAP</button>
+      <button class="chip sm ema-chip" id="fsEma9Btn" type="button" aria-pressed="false" title="EMA 9/20선 표시 (실제 종가 기준)">EMA9/20</button>
+      <button class="chip sm div-chip" id="fsDivBtn" type="button" aria-pressed="true" title="RSI(14) 상승·하락 다이버전스 표시">DIV</button>
+      <button class="chip sm zbtn" id="fsZoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
+      <button class="chip sm zbtn" id="fsZoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
+      <button class="chip sm zbtn" id="fsZoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
+      <span class="fs-zoominfo" id="fsZoomInfo">60봉 보기</span>
+    </div>
+  </div>
+  <div class="fs-chart-wrap" id="fsChartWrap">
+    <canvas id="fsCandleCanvas"></canvas>
+    <canvas id="fsVolCanvas" style="border-top:1px solid #1a2434"></canvas>
+    <canvas id="fsRsiCanvas" style="border-top:1px solid #1a2434"></canvas>
+    <div id="fsTip"></div>
+  </div>
+  <div class="fs-legend" id="fsLegend">
+    <span id="fsEma9Legend" style="display:none"><i class="dot" style="background:#a3e635"></i>EMA9</span>
+    <span><i class="dot" style="background:#fbbf24"></i>EMA20</span>
+    <span><i class="dot" style="background:#38bdf8"></i>EMA60</span>
+    <span id="fsVwapLegend"><i class="dot" style="background:#e879f9"></i>VWAP</span>
+    <span id="fsBbLegend"><i class="dot" style="background:#a78bfa"></i>BB</span>
+    <span id="fsDivLegend"><i class="dot" style="background:#34d399"></i>DIV <span id="fsDivLegendTxt">없음</span></span>
+    <span><i class="dot" style="background:#d8a94c"></i>전고</span>
+    <span><i class="dot" style="background:#22c55e"></i>1차</span>
+    <span><i class="dot" style="background:#f43f5e"></i>손절</span>
+    <span>캔들 HA</span>
+  </div>
+</div>
+
 <script>
 const BASE = "https://data-api.binance.vision";
 const STABLES = new Set(["USDCUSDT","FDUSDUSDT","TUSDUSDT","BUSDUSDT","DAIUSDT","USDPUSDT","EURUSDT","USTCUSDT","USDEUSDT","XUSDUSDT","USD1USDT","BFUSDUSDT","USDSUSDT","RLUSDUSDT","PAXGUSDT","WBTCUSDT","WBETHUSDT","BNSOLUSDT","STETHUSDT","TRYUSDT","BRLUSDT","UAHUSDT","PLNUSDT","RONUSDT","ARSUSDT","IDRTUSDT","ZARUSDT","MXNUSDT","CZKUSDT","JPYUSDT","GBPUSDT","AUDUSDT","RUBUSDT","USDFUSDT","PYUSDUSDT","UUSDT","RWUSDUSDT"]);
@@ -421,6 +507,7 @@ const state = {
   vwap: lsGet("cvwap") !== "0",
   ema9: lsGet("cema9") === "1",
   div: lsGet("cdiv") !== "0",
+  fsOpen: false,
 };
 function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const WARN_ICON = {danger:"🚨", warn:"⚠️", info:"ℹ️"};
@@ -932,9 +1019,14 @@ function heikinAshi(arr){
   }
   return out;
 }
+/* ── 차트 전체화면 확대 모드 (인라인 차트와 같은 state 공유) ── */
+const CHART_MIN_BARS = 12, CHART_RESET_BARS = 60, FS_PL = 10, FS_PR = 84;
+let fsCross = null, fsPrevScroll = 0;
+function minViewBars(total){ return Math.min(CHART_MIN_BARS, total); }
+function clearFsCross(){ fsCross = null; const t = document.getElementById("fsTip"); if (t) t.style.display = "none"; }
 function clampView(){
   const total = Math.max(1, chartRaw().length);
-  const minC = Math.min(20, total);
+  const minC = minViewBars(total);
   const vc = Math.max(minC, Math.min(total, Math.round(state.viewCount||60)));
   const vo = Math.max(0, Math.min(total - vc, Number(state.viewOffset)||0));
   state.viewCount = vc; state.viewOffset = vo;
@@ -944,7 +1036,7 @@ function zoomChart(newCount, anchorFrac){
   if (!state.coin) return;
   const total = chartRaw().length;
   if (!total) return;
-  const minC = Math.min(20, total);
+  const minC = minViewBars(total);
   const vc = Math.max(minC, Math.min(total, Math.round(state.viewCount||60)));
   const vo = Math.max(0, Math.min(total - vc, Number(state.viewOffset)||0));
   const start = total - vo - vc;
@@ -953,37 +1045,48 @@ function zoomChart(newCount, anchorFrac){
   const nc = Math.max(minC, Math.min(total, Math.round(newCount)));
   let ns = anchor - af*nc;
   ns = Math.max(0, Math.min(total - nc, ns));
+  clearFsCross();
   state.viewCount = nc;
   state.viewOffset = total - nc - ns;
   drawChart();
 }
-
-function drawChart(){
+function zoomStep(f){
   if (!state.coin) return;
+  clearFsCross();
+  zoomChart(Math.round((state.viewCount||CHART_RESET_BARS)*f), 0.5);
+}
+function zoomReset(){
+  if (!state.coin) return;
+  clearFsCross();
+  state.viewCount = CHART_RESET_BARS; state.viewOffset = 0;
+  drawChart();
+}
+function setChartInterval(iv){
+  if (state.interval !== iv){ state.viewCount = CHART_RESET_BARS; state.viewOffset = 0; }
+  state.interval = iv;
+  document.querySelectorAll("#ivStrip button").forEach(x=>x.classList.toggle("active", x.dataset.iv===iv));
+  document.querySelectorAll("#fsIvStrip button").forEach(x=>x.classList.toggle("active", x.dataset.iv===iv));
+  clearFsCross();
+  drawChart();
+}
+function chartContext(){
+  if (!state.coin) return null;
   const iv = state.interval;
   const raw = chartRaw();
-  const haAll = heikinAshi(raw);
-  document.getElementById("chartTitle").textContent = `${state.coin.sym.replace("USDT","")} 차트 · ${IV_LABEL[iv]||iv} · HA`;
-  const cs = raw.map(x=>x.c), e20 = ema(cs,20), e60 = ema(cs,60), e9 = ema(cs,9), rr = rsi(cs,14), bb = bollinger(cs,20,2);
-  const bbOn = !!state.bb;
-  const vwapOn = !!state.vwap;
-  const ema9On = !!state.ema9, divOn = !!state.div;
-  const vwAll = vwapCalc(raw, iv);
-  const vwRoll = (iv === "1d" || iv === "1w" || iv === "1M");
-  const vwLbl = vwRoll ? "VWAP(20)" : "VWAP";
-  const vwl = document.getElementById("vwapLegendTxt"); if (vwl) vwl.textContent = vwRoll ? "VWAP(20)" : "VWAP (당일 UTC)";
   const total = raw.length;
-  if (!total) return;
+  if (!total) return null;
+  const haAll = heikinAshi(raw);
+  const cs = raw.map(x=>x.c), e20 = ema(cs,20), e60 = ema(cs,60), e9 = ema(cs,9), rr = rsi(cs,14), bb = bollinger(cs,20,2);
+  const vwAll = vwapCalc(raw, iv);
   const cv0 = clampView();
   const vc = cv0.vc, vo = Math.round(cv0.vo);
   const end = total - vo, start = end - vc;
-  const view = raw.slice(start, end), viewHa = haAll.slice(start, end), v20 = e20.slice(start, end), v60 = e60.slice(start, end), v9 = e9.slice(start, end), vr = rr.slice(start, end);
-  const vbbU = bb.up.slice(start, end), vbbM = bb.mid.slice(start, end), vbbL = bb.lo.slice(start, end);
+  const view = raw.slice(start, end), viewHa = haAll.slice(start, end), vr = rr.slice(start, end);
   const vvw = vwAll.slice(start, end);
   /* RSI 정규 다이버전스: 전체 마감 봉에서 피벗 쌍을 찾고, 보이는 구간에 양끝이 모두 들어온 것만 골라 그린다 */
   const divRes = rsiDivergences(raw, rr);
   let divVis = [];
-  if (divOn && divRes.pairs.length) {
+  if (state.div && divRes.pairs.length) {
     const visP = divRes.pairs.filter(p => p.i1 >= start && p.i2 < end && vr[p.i1-start]!=null && vr[p.i2-start]!=null);
     for (const type of ["bull","bear"]) {
       const arr = visP.filter(p=>p.type===type).sort((a,b)=>b.i2-a.i2);
@@ -994,30 +1097,41 @@ function drawChart(){
   }
   const divBull = divVis.some(p=>p.type==="bull"), divBear = divVis.some(p=>p.type==="bear");
   const divTxt = divBull && divBear ? "▲상승 ▼하락" : divBull ? "▲ 상승 다이버전스" : divBear ? "▼ 하락 다이버전스" : "다이버전스 없음";
-  const dl = document.getElementById("divLegendTxt");
-  if (dl) { dl.textContent = divTxt; dl.style.color = divBull && divBear ? "#fbbf24" : divBull ? "#4ade80" : divBear ? "#fb7185" : ""; }
-  const el9 = document.getElementById("ema9LegendTxt");
-  if (el9) el9.textContent = (e9.length && e20.length) ? `EMA9 ${fmtP(e9[e9.length-1])} · EMA20 ${fmtP(e20[e20.length-1])}` : "-";
-  const zi = document.getElementById("zoomInfo");
-  if (zi) zi.textContent = `${vc}봉 보기${vo>0?` · +${vo}봉 전`:''}`;
-  const dpr = Math.min(window.devicePixelRatio||1,2);
-  const cc = document.getElementById("candleCanvas"), vcEl = document.getElementById("volCanvas"), rc = document.getElementById("rsiCanvas");
-  const W = cc.parentElement.clientWidth||340, H = 260, VH = 64, RH = 80;
-  cc.width=W*dpr; cc.height=H*dpr; cc.style.height=H+"px";
-  vcEl.width=W*dpr; vcEl.height=VH*dpr; vcEl.style.height=VH+"px";
-  rc.width=W*dpr; rc.height=RH*dpr; rc.style.height=RH+"px";
+  return {iv, raw, total, vc, vo, start, end, view, viewHa, vr, vvw, divVis, divBull, divBear, divTxt, e20, e9,
+    v20:e20.slice(start,end), v60:e60.slice(start,end), v9:e9.slice(start,end),
+    vbbU:bb.up.slice(start,end), vbbM:bb.mid.slice(start,end), vbbL:bb.lo.slice(start,end)};
+}
+
+/* 인라인 캔버스와 전체화면 캔버스가 함께 쓰는 차트 페인터 */
+function paintChart(m, cfg){
+  const cc = cfg.cc, vcEl = cfg.vcEl, rc = cfg.rc;
+  const W = cfg.W, H = cfg.H, VH = cfg.VH, RH = cfg.RH;
+  const pL = cfg.pL, pR = cfg.pR, pT = cfg.pT, pB = cfg.pB;
+  const F = cfg.F || 1, maxBw = cfg.maxBw || 8;
+  const view = m.view, viewHa = m.viewHa, v20 = m.v20, v60 = m.v60, v9 = m.v9, vr = m.vr, vvw = m.vvw, vbbU = m.vbbU, vbbM = m.vbbM, vbbL = m.vbbL;
+  const bbOn = !!state.bb, vwapOn = !!state.vwap, ema9On = !!state.ema9, divOn = !!state.div;
+  const iv = state.interval;
+  const vwRoll = (iv === "1d" || iv === "1w" || iv === "1M");
+  const vwLbl = vwRoll ? "VWAP(20)" : "VWAP";
+  const dpr = Math.min(window.devicePixelRatio||1, cfg.maxDpr||2);
+  cc.width = Math.round(W*dpr); cc.height = Math.round(H*dpr); cc.style.height = H+"px";
+  vcEl.width = Math.round(W*dpr); vcEl.height = Math.round(VH*dpr); vcEl.style.height = VH+"px";
+  rc.width = Math.round(W*dpr); rc.height = Math.round(RH*dpr); rc.style.height = RH+"px";
   const ctx=cc.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
   const vtx=vcEl.getContext("2d"); vtx.setTransform(dpr,0,0,dpr,0,0);
   const rtx=rc.getContext("2d"); rtx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,W,H); vtx.clearRect(0,0,W,VH); rtx.clearRect(0,0,W,RH);
-  const pL=8,pR=70,pT=14,pB=20,cw=W-pL-pR,ch=H-pT-pB;
+  const cw=Math.max(1,W-pL-pR), ch=Math.max(1,H-pT-pB);
   let lo=Math.min(...viewHa.map(b=>b.l)), hi=Math.max(...viewHa.map(b=>b.h));
   [state.coin.ch90,state.coin.buy1,state.coin.stop].forEach(p=>{ if(p>lo*0.85&&p<hi*1.15){lo=Math.min(lo,p);hi=Math.max(hi,p);} });
   if (bbOn) [vbbU, vbbL].forEach(arr=>arr.forEach(v=>{ if(v!=null && isFinite(v)){ lo=Math.min(lo,v); hi=Math.max(hi,v); } }));
   if (vwapOn) { const baseR=Math.max(hi-lo,1e-9), capR=baseR*0.3; vvw.forEach(v=>{ if(v==null || !isFinite(v)) return; if(v<lo) lo=Math.max(v, lo-capR); else if(v>hi) hi=Math.min(v, hi+capR); }); }
   const rng=Math.max(hi-lo,1e-9), yOf=v=>pT+(1-(v-lo)/rng)*ch, sx=cw/view.length, xOf=i=>pL+i*sx+sx/2;
-  ctx.strokeStyle="#192232"; for(let g=0;g<=4;g++){const gy=pT+ch*g/4; ctx.beginPath();ctx.moveTo(pL,gy);ctx.lineTo(W-pR,gy);ctx.stroke(); ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace";ctx.fillText(fmtP(hi-rng*g/4).replace("$",""),W-pR+4,gy+3);}
-  [[state.coin.ch90,"#d8a94c","전고"],[state.coin.buy1,"#22c55e","1차"],[state.coin.stop,"#f43f5e","손절"]].forEach(([p,col,lbl])=>{const y=yOf(p); if(y<pT||y>H-pB) return; ctx.save();ctx.strokeStyle=col;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pL,y);ctx.lineTo(W-pR,y);ctx.stroke();ctx.restore(); ctx.fillStyle=col;ctx.fillRect(W-pR+2,y-7,28,14);ctx.fillStyle="#081018";ctx.font="bold 9px sans-serif";ctx.fillText(lbl,W-pR+5,y+3);});
+  const gridFont = `${(9.5*F).toFixed(1)}px ui-monospace,monospace`;
+  ctx.strokeStyle="#192232"; ctx.lineWidth=1;
+  for(let g=0;g<=4;g++){const gy=pT+ch*g/4; ctx.beginPath();ctx.moveTo(pL,gy);ctx.lineTo(W-pR,gy);ctx.stroke(); ctx.fillStyle="#6e809a";ctx.font=gridFont;ctx.fillText(fmtP(hi-rng*g/4).replace("$",""),W-pR+4,gy+3);}
+  const badgeW=28*F, badgeH=14*F;
+  [[state.coin.ch90,"#d8a94c","전고"],[state.coin.buy1,"#22c55e","1차"],[state.coin.stop,"#f43f5e","손절"]].forEach(([p,col,lbl])=>{const y=yOf(p); if(y<pT||y>H-pB) return; ctx.save();ctx.strokeStyle=col;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pL,y);ctx.lineTo(W-pR,y);ctx.stroke();ctx.restore(); ctx.fillStyle=col;ctx.fillRect(W-pR+2,y-badgeH/2,badgeW,badgeH);ctx.fillStyle="#081018";ctx.font=`bold ${(9*F).toFixed(1)}px sans-serif`;ctx.fillText(lbl,W-pR+5,y+3*F);});
   if (bbOn) {
     const bi=[]; for(let i=0;i<view.length;i++) if(vbbU[i]!=null && vbbL[i]!=null && vbbM[i]!=null) bi.push(i);
     if (bi.length) {
@@ -1027,7 +1141,7 @@ function drawChart(){
       bi.forEach((i,k)=> k===0 ? ctx.moveTo(xOf(i),yOf(vbbU[i])) : ctx.lineTo(xOf(i),yOf(vbbU[i])));
       for(let k=bi.length-1;k>=0;k--){ const i=bi[k]; ctx.lineTo(xOf(i),yOf(vbbL[i])); }
       ctx.closePath(); ctx.fillStyle="rgba(139,92,246,.07)"; ctx.fill();
-      ctx.lineWidth=1; ctx.strokeStyle="rgba(167,139,250,.62)"; ctx.setLineDash([4,3]);
+      ctx.lineWidth=F; ctx.strokeStyle="rgba(167,139,250,.62)"; ctx.setLineDash([4,3]);
       pathOf(vbbU); ctx.stroke();
       pathOf(vbbL); ctx.stroke();
       ctx.strokeStyle="rgba(167,139,250,.32)"; ctx.setLineDash([2,3]);
@@ -1035,25 +1149,25 @@ function drawChart(){
       ctx.restore();
     }
   }
-  const bw=Math.max(2,Math.min(8,sx*0.65));
-  viewHa.forEach((b,i)=>{const x=xOf(i),col=b.c>=b.o?"#22c55e":"#f43f5e"; ctx.strokeStyle=col;ctx.globalAlpha=b.open?0.55:0.95; ctx.beginPath();ctx.moveTo(x,yOf(b.h));ctx.lineTo(x,yOf(b.l));ctx.stroke(); ctx.fillStyle=col;ctx.fillRect(x-bw/2,Math.min(yOf(b.o),yOf(b.c)),bw,Math.max(1.5,Math.abs(yOf(b.c)-yOf(b.o)))); ctx.globalAlpha=1;});
-  [[v20,"#f59e0b"],[v60,"#38bdf8"]].forEach(([arr,col])=>{ctx.save();ctx.strokeStyle=col;ctx.lineWidth=1.5;if(ema9On && col==="#f59e0b"){ctx.strokeStyle="#fbbf24";ctx.lineWidth=1.8;ctx.setLineDash([5,3]);}ctx.beginPath();arr.forEach((v,i)=>i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)));ctx.stroke();ctx.restore();});
-  if (ema9On && v9.length) { ctx.save(); ctx.strokeStyle="#a3e635"; ctx.lineWidth=1.6; ctx.lineJoin="round"; ctx.setLineDash([]); ctx.beginPath(); v9.forEach((v,i)=>{ if(v==null||!isFinite(v)) return; i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)); }); ctx.stroke(); ctx.restore(); }
-  if (divOn && divVis.length) {
+  const bw=Math.max(2,Math.min(maxBw,sx*0.65));
+  viewHa.forEach((b,i)=>{const x=xOf(i),col=b.c>=b.o?"#22c55e":"#f43f5e"; ctx.strokeStyle=col;ctx.lineWidth=Math.max(1,F*0.9);ctx.globalAlpha=b.open?0.55:0.95; ctx.beginPath();ctx.moveTo(x,yOf(b.h));ctx.lineTo(x,yOf(b.l));ctx.stroke(); ctx.fillStyle=col;ctx.fillRect(x-bw/2,Math.min(yOf(b.o),yOf(b.c)),bw,Math.max(1.5,Math.abs(yOf(b.c)-yOf(b.o)))); ctx.globalAlpha=1;});
+  [[v20,"#f59e0b"],[v60,"#38bdf8"]].forEach(([arr,col])=>{ctx.save();ctx.strokeStyle=col;ctx.lineWidth=1.5*Math.min(F,1.3);if(ema9On && col==="#f59e0b"){ctx.strokeStyle="#fbbf24";ctx.lineWidth=1.8*Math.min(F,1.3);ctx.setLineDash([5,3]);}ctx.beginPath();arr.forEach((v,i)=>i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)));ctx.stroke();ctx.restore();});
+  if (ema9On && v9.length) { ctx.save(); ctx.strokeStyle="#a3e635"; ctx.lineWidth=1.6*Math.min(F,1.3); ctx.lineJoin="round"; ctx.setLineDash([]); ctx.beginPath(); v9.forEach((v,i)=>{ if(v==null||!isFinite(v)) return; i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)); }); ctx.stroke(); ctx.restore(); }
+  if (divOn && m.divVis.length) {
     ctx.save(); ctx.beginPath(); ctx.rect(pL, pT, cw, ch); ctx.clip();
-    divVis.forEach(p=>{
+    m.divVis.forEach(p=>{
       const col = p.type==="bull" ? "#22c55e" : "#f43f5e";
-      [p.i1-start, p.i2-start].forEach(j=>{
+      [p.i1-m.start, p.i2-m.start].forEach(j=>{
         if (j<0 || j>=viewHa.length) return;
         const x = xOf(j);
         if (p.type==="bull") {
-          const y = yOf(viewHa[j].l) + 3;
-          if (y > H-pB-6) return;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-3.2, y+5); ctx.lineTo(x+3.2, y+5); ctx.closePath();
+          const y = yOf(viewHa[j].l) + 3*F;
+          if (y > H-pB-6*F) return;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-3.2*F, y+5*F); ctx.lineTo(x+3.2*F, y+5*F); ctx.closePath();
         } else {
-          const y = yOf(viewHa[j].h) - 3;
-          if (y < pT+6) return;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-3.2, y-5); ctx.lineTo(x+3.2, y-5); ctx.closePath();
+          const y = yOf(viewHa[j].h) - 3*F;
+          if (y < pT+6*F) return;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-3.2*F, y-5*F); ctx.lineTo(x+3.2*F, y-5*F); ctx.closePath();
         }
         ctx.fillStyle = "rgba(8,16,24,.85)"; ctx.fill();
         ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke();
@@ -1065,72 +1179,224 @@ function drawChart(){
     const vi=[]; for(let i=0;i<view.length;i++) if(vvw[i]!=null && isFinite(vvw[i])) vi.push(i);
     if (vi.length) {
       ctx.save(); ctx.beginPath(); ctx.rect(pL, pT, cw, ch); ctx.clip();
-      ctx.strokeStyle="#e879f9"; ctx.lineWidth=1.7; ctx.lineJoin="round"; ctx.setLineDash([]);
+      ctx.strokeStyle="#e879f9"; ctx.lineWidth=1.7*Math.min(F,1.3); ctx.lineJoin="round"; ctx.setLineDash([]);
       ctx.beginPath(); vi.forEach((i,k)=> k===0 ? ctx.moveTo(xOf(i),yOf(vvw[i])) : ctx.lineTo(xOf(i),yOf(vvw[i])));
       ctx.stroke(); ctx.restore();
     }
   }
-  ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace"; [...new Set([0,Math.floor(view.length/2),view.length-1])].forEach(i=>ctx.fillText(view[i].d,Math.min(W-pR-46,Math.max(pL,xOf(i)-20)),H-5));
-  const vT=8,vB=VH-6,vH=vB-vT;
+  const tickFracs = cfg.xTickFracs || [0, 0.5, 1];
+  const tickIdx = [...new Set(tickFracs.map(f=>Math.min(view.length-1, Math.max(0, Math.round(f*(view.length-1))))))];
+  ctx.fillStyle="#6e809a"; ctx.font=gridFont;
+  tickIdx.forEach(i=>ctx.fillText(view[i].d, Math.min(W-pR-46*F, Math.max(pL, xOf(i)-20*F)), H-5));
+  const vT=7*F, vB=VH-5, vH=Math.max(4, vB-vT);
   const vmax=Math.max(...view.map(b=>b.v),1e-9);
-  vtx.fillStyle="#6e809a"; vtx.font="9.5px ui-monospace,monospace";
-  vtx.fillText("거래량", pL+2, 10);
-  vtx.fillText(fmtVol(vmax), W-pR+4, 10);
+  vtx.fillStyle="#6e809a"; vtx.font=gridFont;
+  vtx.fillText("거래량", pL+2, 10*F);
+  vtx.fillText(fmtVol(vmax), W-pR+4, 10*F);
   vtx.save(); vtx.strokeStyle="#192232"; vtx.setLineDash([3,3]); vtx.beginPath(); vtx.moveTo(pL,vT); vtx.lineTo(W-pR,vT); vtx.stroke(); vtx.restore();
   view.forEach((b,i)=>{ const x=xOf(i), h=Math.max(1,(b.v/vmax)*vH), col=b.c>=b.o?"#22c55e":"#f43f5e"; vtx.globalAlpha=b.open?0.4:0.85; vtx.fillStyle=col; vtx.fillRect(x-bw/2, vB-h, bw, h); vtx.globalAlpha=1; });
-  const rT=15,rB=10,rH=RH-rT-rB,ry=v=>rT+(1-v/100)*rH;
+  const rT=15*F, rB=10, rH=Math.max(10, RH-rT-rB), ry=v=>rT+(1-v/100)*rH;
   [30,70].forEach(lv=>{rtx.save();rtx.strokeStyle=lv===70?"rgba(244,63,94,.45)":"rgba(56,189,248,.45)";rtx.setLineDash([3,3]);rtx.beginPath();rtx.moveTo(pL,ry(lv));rtx.lineTo(W-pR,ry(lv));rtx.stroke();rtx.restore();});
-  rtx.strokeStyle="#f59e0b";rtx.lineWidth=1.4;rtx.beginPath();let st=false;vr.forEach((v,i)=>{if(v==null)return; if(!st){rtx.moveTo(xOf(i),ry(v));st=true;}else rtx.lineTo(xOf(i),ry(v));});rtx.stroke();
+  rtx.strokeStyle="#f59e0b"; rtx.lineWidth=1.4*Math.min(F,1.3); rtx.beginPath(); let st=false; vr.forEach((v,i)=>{if(v==null)return; if(!st){rtx.moveTo(xOf(i),ry(v));st=true;}else rtx.lineTo(xOf(i),ry(v));}); rtx.stroke();
   const rsiLbl = `RSI 14 (${(vr[vr.length-1]||50).toFixed(1)})`;
-  rtx.fillStyle="#8a9bb3";rtx.font="10px sans-serif";rtx.fillText(rsiLbl,pL+4,11);
+  rtx.fillStyle="#8a9bb3"; rtx.font=`${(10*F).toFixed(1)}px sans-serif`; rtx.fillText(rsiLbl, pL+4, 11*F);
   if (divOn) {
     const lw = rtx.measureText(rsiLbl).width;
-    rtx.font = "bold 9.5px sans-serif";
-    const pw = rtx.measureText(divTxt).width + 10;
+    rtx.font = `bold ${(9.5*F).toFixed(1)}px sans-serif`;
+    const pw = rtx.measureText(m.divTxt).width + 10;
     const px = Math.min(W - pR - pw, pL + 4 + lw + 8);
-    const pcol = divBull && divBear ? "#fbbf24" : divBull ? "#4ade80" : divBear ? "#fb7185" : "#8a9bb3";
-    const pbg = divBull && divBear ? "rgba(245,158,11,.16)" : divBull ? "rgba(34,197,94,.16)" : divBear ? "rgba(244,63,94,.16)" : "rgba(138,155,179,.08)";
-    const pbd = divBull && divBear ? "rgba(245,158,11,.55)" : divBull ? "rgba(34,197,94,.55)" : divBear ? "rgba(244,63,94,.55)" : "rgba(138,155,179,.3)";
+    const pcol = m.divBull && m.divBear ? "#fbbf24" : m.divBull ? "#4ade80" : m.divBear ? "#fb7185" : "#8a9bb3";
+    const pbg = m.divBull && m.divBear ? "rgba(245,158,11,.16)" : m.divBull ? "rgba(34,197,94,.16)" : m.divBear ? "rgba(244,63,94,.16)" : "rgba(138,155,179,.08)";
+    const pbd = m.divBull && m.divBear ? "rgba(245,158,11,.55)" : m.divBull ? "rgba(34,197,94,.55)" : m.divBear ? "rgba(244,63,94,.55)" : "rgba(138,155,179,.3)";
+    const pillH = 14*F, pillY = 1*F;
     rtx.beginPath();
-    if (rtx.roundRect) rtx.roundRect(px, 1, pw, 13, 6.5); else rtx.rect(px, 1, pw, 13);
+    if (rtx.roundRect) rtx.roundRect(px, pillY, pw, pillH, pillH/2); else rtx.rect(px, pillY, pw, pillH);
     rtx.fillStyle = pbg; rtx.fill(); rtx.strokeStyle = pbd; rtx.lineWidth = 1; rtx.stroke();
-    rtx.fillStyle = pcol; rtx.fillText(divTxt, px + 5, 10.5);
+    rtx.fillStyle = pcol; rtx.fillText(m.divTxt, px + 5, pillY + 10*F);
   }
-  if (divOn && divVis.length) {
+  if (divOn && m.divVis.length) {
     rtx.save(); rtx.beginPath(); rtx.rect(pL, 0, cw, RH); rtx.clip();
-    divVis.forEach(p=>{
-      const j1 = p.i1 - start, j2 = p.i2 - start;
+    m.divVis.forEach(p=>{
+      const j1 = p.i1 - m.start, j2 = p.i2 - m.start;
       const col = p.type==="bull" ? "#22c55e" : "#f43f5e";
       const x1 = xOf(j1), y1 = ry(vr[j1]), x2 = xOf(j2), y2 = ry(vr[j2]);
-      rtx.strokeStyle = col; rtx.lineWidth = 1.3; rtx.setLineDash([]);
+      rtx.strokeStyle = col; rtx.lineWidth = 1.3*Math.min(F,1.3); rtx.setLineDash([]);
       rtx.beginPath(); rtx.moveTo(x1, y1); rtx.lineTo(x2, y2); rtx.stroke();
       rtx.fillStyle = col;
-      [[x1,y1],[x2,y2]].forEach(([x,y])=>{ rtx.beginPath(); rtx.arc(x, y, 2.5, 0, Math.PI*2); rtx.fill(); });
+      [[x1,y1],[x2,y2]].forEach(([x,y])=>{ rtx.beginPath(); rtx.arc(x, y, 2.5*Math.min(F,1.3), 0, Math.PI*2); rtx.fill(); });
       const t = p.type==="bull" ? "▲상승" : "▼하락";
-      rtx.font = "bold 9px sans-serif";
+      rtx.font = `bold ${(9*F).toFixed(1)}px sans-serif`;
       const tw = rtx.measureText(t).width;
       const lx = Math.max(pL+2, Math.min(W-pR-tw-2, x2 - tw/2));
-      let ly = p.type==="bull" ? y2 + 11 : y2 - 5;
-      ly = Math.max(24, Math.min(RH-3, ly));
-      rtx.fillStyle = "rgba(8,16,24,.82)"; rtx.fillRect(lx-2, ly-8, tw+4, 10);
+      let ly = p.type==="bull" ? y2 + 11*F : y2 - 5*F;
+      ly = Math.max(rT+8, Math.min(RH-3, ly));
+      rtx.fillStyle = "rgba(8,16,24,.82)"; rtx.fillRect(lx-2, ly-8*F, tw+4, 10*F);
       rtx.fillStyle = col; rtx.fillText(t, lx, ly);
     });
     rtx.restore();
   }
-  const tip=document.getElementById("chartTip");
-  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx],hb=viewHa[idx];tip.style.display="block";const bbTxt=bbOn&&vbbU[idx]!=null?`<br>BB 상 ${fmtP(vbbU[idx])} · 하 ${fmtP(vbbL[idx])}`:"";const vwapTxt=vwapOn&&vvw[idx]!=null?`<br>${vwLbl} ${fmtP(vvw[idx])}`:"";const emaTxt=ema9On&&v9[idx]!=null?`<br>EMA9 ${fmtP(v9[idx])} · EMA20 ${fmtP(v20[idx])}`:"";tip.innerHTML=`${b.d} · HA<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}${vwapTxt}${emaTxt}<br>HA 시 ${fmtP(hb.o)} → 종 ${fmtP(hb.c)}${bbTxt}<br>V: ${fmtVol(b.v)}`;};
-  cc.onpointerleave=()=>{tip.style.display="none";};
+  if (cfg.cross) {
+    const ci = Math.max(0, Math.min(view.length-1, cfg.cross.idx)), cx = xOf(ci);
+    ctx.save(); ctx.strokeStyle="rgba(238,242,247,.55)"; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(cx, pT); ctx.lineTo(cx, H-pB); ctx.stroke();
+    const py = Math.max(pT, Math.min(H-pB, cfg.cross.pyFrac*H));
+    ctx.beginPath(); ctx.moveTo(pL, py); ctx.lineTo(W-pR, py); ctx.stroke();
+    ctx.restore();
+    const pv = hi - ((py-pT)/ch)*rng;
+    const plbl = fmtP(pv).replace("$","");
+    ctx.font = `bold ${(9.5*F).toFixed(1)}px ui-monospace,monospace`;
+    const pwx = ctx.measureText(plbl).width + 8;
+    ctx.fillStyle = "#eef2f7"; ctx.fillRect(W-pR+2, py-7*F, pwx, 14*F);
+    ctx.fillStyle = "#081018"; ctx.fillText(plbl, W-pR+6, py+3.4*F);
+    const vx0 = Math.max(pL, Math.min(W-pR, cx));
+    vtx.save(); vtx.strokeStyle="rgba(238,242,247,.38)"; vtx.lineWidth=1; vtx.setLineDash([3,3]); vtx.beginPath(); vtx.moveTo(vx0,0); vtx.lineTo(vx0,VH); vtx.stroke(); vtx.restore();
+    rtx.save(); rtx.strokeStyle="rgba(238,242,247,.38)"; rtx.lineWidth=1; rtx.setLineDash([3,3]); rtx.beginPath(); rtx.moveTo(vx0,0); rtx.lineTo(vx0,RH); rtx.stroke(); rtx.restore();
+  }
+  if (cfg.mode === "inline") {
+    const tip = cfg.tip;
+    cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx],hb=viewHa[idx];tip.style.display="block";const bbTxt=bbOn&&vbbU[idx]!=null?`<br>BB 상 ${fmtP(vbbU[idx])} · 하 ${fmtP(vbbL[idx])}`:"";const vwapTxt=vwapOn&&vvw[idx]!=null?`<br>${vwLbl} ${fmtP(vvw[idx])}`:"";const emaTxt=ema9On&&v9[idx]!=null?`<br>EMA9 ${fmtP(v9[idx])} · EMA20 ${fmtP(v20[idx])}`:"";tip.innerHTML=`${b.d} · HA<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}${vwapTxt}${emaTxt}<br>HA 시 ${fmtP(hb.o)} → 종 ${fmtP(hb.c)}${bbTxt}<br>V: ${fmtVol(b.v)}`;};
+    cc.onpointerleave=()=>{tip.style.display="none";};
+  }
+}
+
+function drawChart(){
+  if (!state.coin) return;
+  const iv = state.interval;
+  document.getElementById("chartTitle").textContent = `${state.coin.sym.replace("USDT","")} 차트 · ${IV_LABEL[iv]||iv} · HA`;
+  const m = chartContext();
+  if (!m) return;
+  const vwRoll = (iv === "1d" || iv === "1w" || iv === "1M");
+  const vwl = document.getElementById("vwapLegendTxt"); if (vwl) vwl.textContent = vwRoll ? "VWAP(20)" : "VWAP (당일 UTC)";
+  const dl = document.getElementById("divLegendTxt");
+  if (dl) { dl.textContent = m.divTxt; dl.style.color = m.divBull && m.divBear ? "#fbbf24" : m.divBull ? "#4ade80" : m.divBear ? "#fb7185" : ""; }
+  const el9 = document.getElementById("ema9LegendTxt");
+  if (el9) el9.textContent = (m.e9.length && m.e20.length) ? `EMA9 ${fmtP(m.e9[m.e9.length-1])} · EMA20 ${fmtP(m.e20[m.e20.length-1])}` : "-";
+  const zi = document.getElementById("zoomInfo");
+  if (zi) zi.textContent = `${m.vc}봉 보기${m.vo>0?` · +${m.vo}봉 전`:''}`;
+  const cc = document.getElementById("candleCanvas"), vcEl = document.getElementById("volCanvas"), rc = document.getElementById("rsiCanvas");
+  const W = cc.parentElement.clientWidth || 340;
+  paintChart(m, {cc, vcEl, rc, tip:document.getElementById("chartTip"), W, H:260, VH:64, RH:80, pL:8, pR:70, pT:14, pB:20, F:1, maxBw:8, maxDpr:2, mode:"inline"});
+  syncFsControls(m);
+  if (state.fsOpen) drawFsChart(m);
+}
+
+function drawFsChart(m){
+  if (!state.fsOpen || !state.coin) return;
+  m = m || chartContext();
+  if (!m) return;
+  const wrap = document.getElementById("fsChartWrap");
+  const W = Math.max(220, wrap.clientWidth || window.innerWidth || 340);
+  const Ht = Math.max(160, wrap.clientHeight || 300);
+  let VH = Math.max(44, Math.round(Ht * 0.12));
+  let RH = Math.max(62, Math.round(Ht * 0.17));
+  let H = Ht - VH - RH - 2;
+  if (H < 110) { VH = Math.max(34, Math.round(Ht * 0.13)); RH = Math.max(50, Math.round(Ht * 0.19)); H = Math.max(90, Ht - VH - RH - 2); }
+  const cc = document.getElementById("fsCandleCanvas"), vcEl = document.getElementById("fsVolCanvas"), rc = document.getElementById("fsRsiCanvas");
+  const cross = (fsCross && fsCross.idx >= 0 && fsCross.idx < m.view.length) ? fsCross : null;
+  paintChart(m, {cc, vcEl, rc, tip:null, W, H, VH, RH, pL:FS_PL, pR:FS_PR, pT:16, pB:22, F:1.2, maxBw:14, maxDpr:3, mode:"fs", cross, xTickFracs:[0,0.25,0.5,0.75,1]});
+  syncFsControls(m);
+  const tip = document.getElementById("fsTip");
+  if (cross) {
+    tip.innerHTML = fsTipHtml(m, cross.idx);
+    tip.style.display = "block";
+    const cw = Math.max(1, W - FS_PL - FS_PR), sx = cw / m.view.length, x = FS_PL + cross.idx * sx + sx / 2;
+    const tw = tip.offsetWidth || 220, th = tip.offsetHeight || 100;
+    let tx = x + 14; if (tx + tw > W - 4) tx = x - 14 - tw; if (tx < 4) tx = 4;
+    let ty = cross.pyFrac * H + 14;
+    if (ty + th > Ht - 4) ty = Math.max(4, cross.pyFrac * H - th - 14);
+    tip.style.left = tx + "px"; tip.style.top = ty + "px";
+  } else {
+    tip.style.display = "none";
+  }
+}
+
+function fsTipHtml(m, idx){
+  const b = m.view[idx], hb = m.viewHa[idx];
+  const vwRoll = (state.interval === "1d" || state.interval === "1w" || state.interval === "1M");
+  const vwLbl = vwRoll ? "VWAP(20)" : "VWAP";
+  const fmt = v => (v==null || !isFinite(v)) ? "-" : fmtP(v);
+  const l1 = `<b>${escHtml(b.d)}</b>${b.open?' · 진행중':''} · HA`;
+  const l2 = `시 ${fmt(b.o)} · 고 ${fmt(b.h)} · 저 ${fmt(b.l)} · 종 ${fmt(b.c)}`;
+  const l3 = `HA 시 ${fmt(hb.o)} → 종 ${fmt(hb.c)} · 거래량 ${fmtVol(b.v)}`;
+  const l4 = `RSI ${(m.vr[idx]==null?50:m.vr[idx]).toFixed(1)} · EMA9 ${fmt(m.v9[idx])} · EMA20 ${fmt(m.v20[idx])}`;
+  const l5parts = [`EMA60 ${fmt(m.v60[idx])}`];
+  if (state.vwap) l5parts.push(`${vwLbl} ${fmt(m.vvw[idx])}`);
+  if (state.bb) l5parts.push(`BB ${fmt(m.vbbL[idx])}~${fmt(m.vbbU[idx])}`);
+  return [l1, l2, l3, l4, l5parts.join(" · ")].join("<br>");
+}
+
+function syncFsControls(m){
+  if (!state.coin) return;
+  const c = state.coin, iv = state.interval;
+  const sym = document.getElementById("fsSym"); if (sym) sym.textContent = c.sym.replace("USDT","");
+  const tf = document.getElementById("fsTf"); if (tf) tf.textContent = `${IV_LABEL[iv]||iv} · HA`;
+  const pr = document.getElementById("fsPrice"); if (pr) pr.textContent = fmtP(c.lastP);
+  const cg = document.getElementById("fsChg"); if (cg) { cg.textContent = `${c.pct24>=0?'▲':'▼'} ${fmtPct(c.pct24)}`; cg.className = "fs-chg " + (c.pct24>=0?"up":"dn"); }
+  const meta = document.getElementById("fsMeta"); if (meta) meta.textContent = `24h $${(c.qv24/1e6).toFixed(2)}M · 90일 대비 ${c.vr.toFixed(2)}배${m?` · ${IV_LABEL[iv]||iv} ${m.total}봉`:''}`;
+  document.querySelectorAll("#fsIvStrip button").forEach(b=>b.classList.toggle("active", b.dataset.iv===iv));
+  const zi = document.getElementById("fsZoomInfo"); if (zi && m) zi.textContent = `${m.vc}봉 보기${m.vo>0?` · +${m.vo}봉 전`:''}`;
+  const fl = document.getElementById("fsDivLegendTxt"); if (fl && m) { fl.textContent = m.divTxt; fl.style.color = m.divBull && m.divBear ? "#fbbf24" : m.divBull ? "#4ade80" : m.divBear ? "#fb7185" : ""; }
+  const b1 = document.getElementById("fsBbBtn"); if (b1) { b1.classList.toggle("active", !!state.bb); b1.setAttribute("aria-pressed", state.bb?"true":"false"); }
+  const b2 = document.getElementById("fsVwapBtn"); if (b2) { b2.classList.toggle("active", !!state.vwap); b2.setAttribute("aria-pressed", state.vwap?"true":"false"); }
+  const b3 = document.getElementById("fsEma9Btn"); if (b3) { b3.classList.toggle("active", !!state.ema9); b3.setAttribute("aria-pressed", state.ema9?"true":"false"); }
+  const b4 = document.getElementById("fsDivBtn"); if (b4) { b4.classList.toggle("active", !!state.div); b4.setAttribute("aria-pressed", state.div?"true":"false"); }
+  const setDisp = (id, on)=>{ const e = document.getElementById(id); if (e) e.style.display = on ? "" : "none"; };
+  setDisp("fsBbLegend", !!state.bb); setDisp("fsVwapLegend", !!state.vwap); setDisp("fsEma9Legend", !!state.ema9); setDisp("fsDivLegend", !!state.div);
+}
+
+function openChartFullscreen(){
+  if (!state.coin) return;
+  clearFsCross();
+  fsPrevScroll = window.scrollY || document.documentElement.scrollTop || 0;
+  state.fsOpen = true;
+  const ob = document.getElementById("fsOpenBtn"); if (ob) ob.setAttribute("aria-expanded", "true");
+  const modal = document.getElementById("fsModal");
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.documentElement.classList.add("fs-open");
+  document.body.classList.add("fs-open");
+  drawFsChart();
+}
+function closeChartFullscreen(){
+  if (!state.fsOpen) return;
+  state.fsOpen = false;
+  clearFsCross();
+  const ob = document.getElementById("fsOpenBtn"); if (ob) ob.setAttribute("aria-expanded", "false");
+  const modal = document.getElementById("fsModal");
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+  document.documentElement.classList.remove("fs-open");
+  document.body.classList.remove("fs-open");
+  window.scrollTo(0, fsPrevScroll || 0);
+  drawChart();
+}
+function showFsCrossAtClient(cx, cy){
+  if (!state.coin || !state.fsOpen) return;
+  const m = chartContext();
+  if (!m) return;
+  const cc = document.getElementById("fsCandleCanvas");
+  const r = cc.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const cw = Math.max(1, r.width - FS_PL - FS_PR);
+  const x = Math.max(0, Math.min(r.width - 1, cx - r.left));
+  const y = Math.max(0, Math.min(r.height - 1, cy - r.top));
+  const idx = Math.max(0, Math.min(m.view.length - 1, Math.floor((x - FS_PL) / (cw / m.view.length))));
+  fsCross = { idx, pyFrac: y / r.height };
+  drawFsChart(m);
 }
 
 function chartGeom(){ const cc=document.getElementById("candleCanvas"); const W=cc.parentElement.clientWidth||340; const pL=8,pR=70; return {W,pL,pR,cw:W-pL-pR}; }
-function panByPixels(dx, startOffset){
+function fsChartGeom(){ const cc=document.getElementById("fsCandleCanvas"); const W=cc.parentElement.clientWidth||340; return {W,pL:FS_PL,pR:FS_PR,cw:Math.max(1,W-FS_PL-FS_PR)}; }
+function panByPixels(dx, startOffset, geomFn){
   if(!state.coin) return;
   const total = chartRaw().length; if(!total) return;
-  const minC = Math.min(20, total);
+  const minC = minViewBars(total);
   const vc = Math.max(minC, Math.min(total, Math.round(state.viewCount||60)));
-  const sx = (chartGeom().cw / vc) || 1;
+  const g = (geomFn || chartGeom)();
+  const sx = (g.cw / vc) || 1;
   const vo = Math.max(0, Math.min(total - vc, startOffset + dx / sx));
   if (Math.round(vo) === Math.round(state.viewOffset||0)) { state.viewOffset = vo; return; }
+  clearFsCross();
   state.viewOffset = vo;
   drawChart();
 }
@@ -1140,11 +1406,12 @@ function panByPixels(dx, startOffset){
   let mDrag = null;
   wrap.addEventListener("mousedown", e=>{ if(e.button!==0) return; mDrag={x:e.clientX, off:state.viewOffset||0}; wrap.classList.add("dragging"); e.preventDefault(); });
   window.addEventListener("mousemove", e=>{ if(!mDrag) return; panByPixels(e.clientX - mDrag.x, mDrag.off); });
-  window.addEventListener("mouseup", ()=>{ mDrag=null; wrap.classList.remove("dragging"); });
+  window.addEventListener("mouseup", ()=>{ if(mDrag){ mDrag=null; wrap.classList.remove("dragging"); } });
   wrap.addEventListener("wheel", e=>{
     if(!state.coin) return;
     e.preventDefault();
-    const vc = Math.max(20, Math.round(state.viewCount||60));
+    const total = chartRaw().length; if(!total) return;
+    const vc = Math.max(minViewBars(total), Math.round(state.viewCount||60));
     const rect = document.getElementById("candleCanvas").getBoundingClientRect();
     const g = chartGeom();
     const af = Math.max(0, Math.min(1, (e.clientX - rect.left - g.pL) / (g.cw||1)));
@@ -1163,7 +1430,7 @@ function panByPixels(dx, startOffset){
       const wrapLeft = wrap.getBoundingClientRect().left;
       const midX = (a.clientX+b.clientX)/2 - wrapLeft;
       const g = chartGeom();
-      pinch = {dist, count: Math.max(20, Math.round(state.viewCount||60)), af: Math.max(0, Math.min(1, (midX - g.pL)/(g.cw||1)))};
+      pinch = {dist, count: Math.max(minViewBars(chartRaw().length), Math.round(state.viewCount||60)), af: Math.max(0, Math.min(1, (midX - g.pL)/(g.cw||1)))};
     }
   }, {passive:false});
   wrap.addEventListener("touchmove", e=>{
@@ -1190,6 +1457,98 @@ function panByPixels(dx, startOffset){
     else if(e.touches.length === 1){ pinch=null; const t=e.touches[0]; tDrag={x:t.clientX, y:t.clientY, off:state.viewOffset||0, axis:null}; }
   }, {passive:false});
   wrap.addEventListener("touchcancel", ()=>{ tDrag=null; pinch=null; }, {passive:false});
+})();
+(function initFsGestures(){
+  const wrap = document.getElementById("fsChartWrap");
+  if(!wrap) return;
+  let mDrag = null, tDrag = null, pinch = null, lastTap = null;
+  /* 마우스: 드래그 팬 + 휠 줌 */
+  wrap.addEventListener("mousedown", e=>{ if(e.button!==0 || !state.fsOpen) return; mDrag={x:e.clientX, off:state.viewOffset||0, moved:false}; wrap.classList.add("dragging"); e.preventDefault(); });
+  window.addEventListener("mousemove", e=>{ if(!mDrag) return; const dx=e.clientX-mDrag.x; if(Math.abs(dx)>2) mDrag.moved=true; if(mDrag.moved) panByPixels(dx, mDrag.off, fsChartGeom); });
+  window.addEventListener("mouseup", ()=>{ if(mDrag){ mDrag=null; wrap.classList.remove("dragging"); } });
+  wrap.addEventListener("wheel", e=>{
+    if(!state.fsOpen || !state.coin) return;
+    e.preventDefault();
+    const total = chartRaw().length; if(!total) return;
+    const vc = Math.max(minViewBars(total), Math.round(state.viewCount||60));
+    const rect = document.getElementById("fsCandleCanvas").getBoundingClientRect();
+    const g = fsChartGeom();
+    const af = Math.max(0, Math.min(1, (e.clientX - rect.left - g.pL) / (g.cw||1)));
+    zoomChart(vc * (e.deltaY < 0 ? 0.85 : 1.2), af);
+  }, {passive:false});
+  /* 터치: 1손가락 팬 · 2손가락 핀치 줌 · 탭 크로스헤어 · 더블탭 줌 리셋 */
+  wrap.addEventListener("touchstart", e=>{
+    if(!state.fsOpen || !state.coin) return;
+    if(e.touches.length === 1){
+      pinch = null;
+      const t = e.touches[0];
+      tDrag = {x:t.clientX, y:t.clientY, off:state.viewOffset||0, axis:null, moved:false, t0:Date.now(), sx:t.clientX, sy:t.clientY};
+    } else if(e.touches.length >= 2){
+      tDrag = null;
+      const a=e.touches[0], b=e.touches[1];
+      const dist = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY) || 1;
+      const wrapLeft = wrap.getBoundingClientRect().left;
+      const midX = (a.clientX+b.clientX)/2 - wrapLeft;
+      const g = fsChartGeom();
+      pinch = {dist, count: Math.max(minViewBars(chartRaw().length), Math.round(state.viewCount||60)), af: Math.max(0, Math.min(1, (midX - g.pL)/(g.cw||1)))};
+      clearFsCross();
+    }
+  }, {passive:false});
+  wrap.addEventListener("touchmove", e=>{
+    if(!state.fsOpen || !state.coin) return;
+    if(e.touches.length >= 2 && pinch){
+      e.preventDefault();
+      const a=e.touches[0], b=e.touches[1];
+      const d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY) || 1;
+      zoomChart(pinch.count * (pinch.dist / d), pinch.af);
+      return;
+    }
+    if(e.touches.length === 1 && tDrag){
+      const t=e.touches[0];
+      const dx = t.clientX - tDrag.x, dy = t.clientY - tDrag.y;
+      if(!tDrag.moved){
+        if(Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        tDrag.moved = true;
+        tDrag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      }
+      if(tDrag.axis === "x"){ e.preventDefault(); panByPixels(dx, tDrag.off, fsChartGeom); }
+    }
+  }, {passive:false});
+  wrap.addEventListener("touchend", e=>{
+    if(e.touches.length === 0){
+      const d = tDrag;
+      tDrag = null; pinch = null;
+      if(d && !d.moved && Date.now() - d.t0 < 320){
+        const now = Date.now();
+        if(lastTap && now - lastTap.t < 340 && Math.hypot(d.sx - lastTap.x, d.sy - lastTap.y) < 30){
+          lastTap = null;
+          zoomReset();
+        } else {
+          lastTap = {t:now, x:d.sx, y:d.sy};
+          showFsCrossAtClient(d.sx, d.sy);
+        }
+      }
+    } else if(e.touches.length === 1){
+      pinch = null;
+      const t = e.touches[0];
+      tDrag = {x:t.clientX, y:t.clientY, off:state.viewOffset||0, axis:null, moved:true, t0:Date.now(), sx:t.clientX, sy:t.clientY};
+    }
+  }, {passive:false});
+  wrap.addEventListener("touchcancel", ()=>{ tDrag = null; pinch = null; }, {passive:false});
+  /* 마우스 호버 크로스헤어 */
+  const cc = document.getElementById("fsCandleCanvas");
+  if (cc) {
+    cc.addEventListener("pointermove", e=>{
+      if(!state.fsOpen) return;
+      if(e.pointerType && e.pointerType !== "mouse") return;
+      if(mDrag && mDrag.moved) return;
+      showFsCrossAtClient(e.clientX, e.clientY);
+    });
+    cc.addEventListener("pointerleave", e=>{
+      if(e.pointerType && e.pointerType !== "mouse") return;
+      if(state.fsOpen){ clearFsCross(); if(state.coin) drawFsChart(); }
+    });
+  }
 })();
 
 /* 공통 데이터 캐시: 24h ticker 전체와 종목별 완료 일봉 90개(물량 스캔·차트·전고점 배지가 함께 재사용) */
@@ -1523,7 +1882,8 @@ setInterval(()=>{ if(document.hidden) return; loadMovers(true); }, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && state.movers && Date.now()-state.movers.at.getTime()>=60000) loadMovers(true); });
 document.getElementById("searchForm").onsubmit = e=>{e.preventDefault(); const v=document.getElementById("searchInput").value.trim(); if(v) loadCoin(v);};
 document.getElementById("favBtn").onclick = ()=>{const n=!state.favs[state.code]; state.favs[state.code]=n; lsSet("cfav:"+state.code,n?"1":"0"); renderWatchlist(); renderFavList(); if(state.coin){const fb=document.getElementById("favBtn"); fb.textContent=n?"★ 관심중":"☆ 관심"; fb.className="chip sm "+(n?"active":"");}};
-document.querySelectorAll("#ivStrip button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#ivStrip button").forEach(x=>x.classList.remove("active"));b.classList.add("active");if(state.interval!==b.dataset.iv){state.viewCount=60;state.viewOffset=0;}state.interval=b.dataset.iv;drawChart();});
+document.querySelectorAll("#ivStrip button").forEach(b=>b.onclick=()=>setChartInterval(b.dataset.iv));
+document.querySelectorAll("#fsIvStrip button").forEach(b=>b.onclick=()=>setChartInterval(b.dataset.iv));
 async function refreshAll(){
   if(refreshing) return;
   refreshing = true;
@@ -1550,9 +1910,19 @@ async function refreshAll(){
 }
 let refreshing = false;
 document.getElementById("refreshBtn").onclick = refreshAll;
-document.getElementById("zoomInBtn").onclick = ()=>{ if(!state.coin) return; zoomChart(Math.round((state.viewCount||60)*0.75), 0.5); };
-document.getElementById("zoomOutBtn").onclick = ()=>{ if(!state.coin) return; zoomChart(Math.round((state.viewCount||60)*1.35), 0.5); };
-document.getElementById("zoomResetBtn").onclick = ()=>{ if(!state.coin) return; state.viewCount = 60; state.viewOffset = 0; drawChart(); };
+document.getElementById("zoomInBtn").onclick = ()=>zoomStep(0.75);
+document.getElementById("zoomOutBtn").onclick = ()=>zoomStep(1.35);
+document.getElementById("zoomResetBtn").onclick = zoomReset;
+document.getElementById("fsOpenBtn").onclick = openChartFullscreen;
+document.getElementById("fsCloseBtn").onclick = closeChartFullscreen;
+document.getElementById("fsBbBtn").onclick = ()=>{ const b=document.getElementById("bbBtn"); if(b) b.click(); };
+document.getElementById("fsVwapBtn").onclick = ()=>{ const b=document.getElementById("vwapBtn"); if(b) b.click(); };
+document.getElementById("fsEma9Btn").onclick = ()=>{ const b=document.getElementById("ema9Btn"); if(b) b.click(); };
+document.getElementById("fsDivBtn").onclick = ()=>{ const b=document.getElementById("divBtn"); if(b) b.click(); };
+document.getElementById("fsZoomInBtn").onclick = ()=>zoomStep(0.75);
+document.getElementById("fsZoomOutBtn").onclick = ()=>zoomStep(1.35);
+document.getElementById("fsZoomResetBtn").onclick = zoomReset;
+document.addEventListener("keydown", e=>{ if((e.key==="Escape" || e.key==="Esc") && state.fsOpen){ e.preventDefault(); closeChartFullscreen(); } });
 function applyBbBtn(){
   const b = document.getElementById("bbBtn"); if(!b) return;
   b.classList.toggle("active", !!state.bb);
@@ -1582,6 +1952,7 @@ function applyDivBtn(){
 }
 document.getElementById("divBtn").onclick = ()=>{ state.div = !state.div; lsSet("cdiv", state.div ? "1" : "0"); applyDivBtn(); drawChart(); };
 window.addEventListener("resize", drawChart);
+window.addEventListener("orientationchange", ()=>{ setTimeout(()=>{ if(state.fsOpen) drawFsChart(); else drawChart(); }, 250); });
 
 applyBbBtn();
 applyVwapBtn();
