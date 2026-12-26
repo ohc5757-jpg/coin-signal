@@ -192,6 +192,44 @@ canvas{display:block;width:100%}
     </div>
   </div>
 
+  <div class="card">
+    <div class="between wrap-flex">
+      <div class="title" id="chartTitle">차트 · 1시간봉 · HA</div>
+      <div class="row iv-strip" id="ivStrip">
+        <button class="chip sm" data-iv="5m" type="button">5분봉</button>
+        <button class="chip sm" data-iv="15m" type="button">15분봉</button>
+        <button class="chip sm" data-iv="30m" type="button">30분봉</button>
+        <button class="chip sm active" data-iv="1h" type="button">1시간봉</button>
+        <button class="chip sm" data-iv="4h" type="button">4시간봉</button>
+        <button class="chip sm" data-iv="1d" type="button">일봉</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px" id="zoomStrip">
+      <span class="sub" id="zoomInfo" style="margin-right:auto">60봉 보기</span>
+      <button class="chip sm bb-chip" id="bbBtn" type="button" aria-pressed="true" title="볼린저 밴드 (20, 2σ) 표시">BB</button>
+      <button class="chip sm vwap-chip" id="vwapBtn" type="button" aria-pressed="true" title="VWAP (거래량 가중 평균가) 표시 · 장중 UTC 00:00 리셋 / 일봉 20일">VWAP</button>
+      <button class="chip sm zbtn" id="zoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
+      <button class="chip sm zbtn" id="zoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
+      <button class="chip sm zbtn" id="zoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
+    </div>
+    <div class="chart-wrap" id="chartWrap" style="margin-top:8px">
+      <canvas id="candleCanvas" height="260"></canvas>
+      <canvas id="volCanvas" height="64" style="border-top:1px solid #1a2434"></canvas>
+      <canvas id="rsiCanvas" height="80" style="border-top:1px solid #1a2434"></canvas>
+      <div class="chart-tip" id="chartTip"></div>
+    </div>
+    <div class="legend-row">
+      <span><i class="dot" style="background:#f59e0b"></i>EMA20</span>
+      <span><i class="dot" style="background:#38bdf8"></i>EMA60</span>
+      <span id="vwapLegend"><i class="dot" style="background:#e879f9"></i><span id="vwapLegendTxt">VWAP</span></span>
+      <span id="bbLegend"><i class="dot" style="background:#a78bfa"></i>BB 20, 2σ (상/하)</span>
+      <span><i class="dot" style="background:#d8a94c"></i>90일 전고점</span>
+      <span><i class="dot" style="background:#22c55e"></i>1차 매수</span>
+      <span><i class="dot" style="background:#f43f5e"></i>손절</span>
+      <span id="haLegend">캔들: 하이킨 아시(HA)</span>
+    </div>
+  </div>
+
   <div class="card" id="haFlipCard">
     <div class="between">
       <div>
@@ -245,44 +283,6 @@ canvas{display:block;width:100%}
       <button class="chip sm" data-gf="C" type="button">C 하락·주의</button>
     </div>
     <div class="scan-list" id="scanList"><div class="sub" style="padding:8px 2px">‘지금 스캔’을 눌러 거래량 3배+ 종목을 확인하세요.</div></div>
-  </div>
-
-  <div class="card">
-    <div class="between wrap-flex">
-      <div class="title" id="chartTitle">차트 · 1시간봉 · HA</div>
-      <div class="row iv-strip" id="ivStrip">
-        <button class="chip sm" data-iv="5m" type="button">5분봉</button>
-        <button class="chip sm" data-iv="15m" type="button">15분봉</button>
-        <button class="chip sm" data-iv="30m" type="button">30분봉</button>
-        <button class="chip sm active" data-iv="1h" type="button">1시간봉</button>
-        <button class="chip sm" data-iv="4h" type="button">4시간봉</button>
-        <button class="chip sm" data-iv="1d" type="button">일봉</button>
-      </div>
-    </div>
-    <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px" id="zoomStrip">
-      <span class="sub" id="zoomInfo" style="margin-right:auto">60봉 보기</span>
-      <button class="chip sm bb-chip" id="bbBtn" type="button" aria-pressed="true" title="볼린저 밴드 (20, 2σ) 표시">BB</button>
-      <button class="chip sm vwap-chip" id="vwapBtn" type="button" aria-pressed="true" title="VWAP (거래량 가중 평균가) 표시 · 장중 UTC 00:00 리셋 / 일봉 20일">VWAP</button>
-      <button class="chip sm zbtn" id="zoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
-      <button class="chip sm zbtn" id="zoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
-      <button class="chip sm zbtn" id="zoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
-    </div>
-    <div class="chart-wrap" id="chartWrap" style="margin-top:8px">
-      <canvas id="candleCanvas" height="260"></canvas>
-      <canvas id="volCanvas" height="64" style="border-top:1px solid #1a2434"></canvas>
-      <canvas id="rsiCanvas" height="80" style="border-top:1px solid #1a2434"></canvas>
-      <div class="chart-tip" id="chartTip"></div>
-    </div>
-    <div class="legend-row">
-      <span><i class="dot" style="background:#f59e0b"></i>EMA20</span>
-      <span><i class="dot" style="background:#38bdf8"></i>EMA60</span>
-      <span id="vwapLegend"><i class="dot" style="background:#e879f9"></i><span id="vwapLegendTxt">VWAP</span></span>
-      <span id="bbLegend"><i class="dot" style="background:#a78bfa"></i>BB 20, 2σ (상/하)</span>
-      <span><i class="dot" style="background:#d8a94c"></i>90일 전고점</span>
-      <span><i class="dot" style="background:#22c55e"></i>1차 매수</span>
-      <span><i class="dot" style="background:#f43f5e"></i>손절</span>
-      <span id="haLegend">캔들: 하이킨 아시(HA)</span>
-    </div>
   </div>
 
   <div class="card card-gold">
