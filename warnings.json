@@ -1,6 +1,7 @@
 {
-  "updated_at": "2026-12-25 10:24 KST",
+  "updated_at": "2026-12-26 17:03 KST",
   "items": {
+    "PNUTUSDT": {"level": "danger", "badge": "상폐 급락", "text": "바이낸스 12/16 현물 상폐 발표 후 -58% 급락 · 출금 마감 2027-02-16"},
     "GALAUSDT": {"level": "danger", "badge": "해킹 여파", "text": "이더리움 전송 재개됐으나 솔라나 거래 금지 유지 · 숏스퀴즈 주의"},
     "ZILUSDT": {"level": "danger", "badge": "입출금 중단", "text": "메인넷 동결·ERC-20 마이그레이션 중 바이낸스 입출금 중단"},
     "RVNUSDT": {"level": "warn", "badge": "상폐 주의", "text": "OKX 상폐 이슈 주의"},
