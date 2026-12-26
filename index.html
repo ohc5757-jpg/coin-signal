@@ -196,7 +196,7 @@ canvas{display:block;width:100%}
     <div class="between">
       <div>
         <div class="title">15분봉 HA 전환 <span class="ha-dir" style="font-size:12px;font-weight:600;color:var(--muted)">(음→양 / 양→음)</span></div>
-        <div class="sub" id="haFlipSub">마감 15분봉 · 스테이블 제외 · 24h $2M+ 스캔</div>
+        <div class="sub" id="haFlipSub">마감 15분봉 · 스테이블 제외 · 24h $1M+ 스캔</div>
       </div>
       <div class="row" style="gap:6px;flex:0 0 auto">
         <span class="sub mono" id="haFlipAsOf" style="text-align:right">-</span>
@@ -1135,7 +1135,7 @@ function renderMovers(){
 }
 
 /* 15분봉 하이킨 아시 전환: 마감 완료된 15분봉(closeTime < now)만으로 HA를 계산해 음→양 / 양→음 전환을 분리 표시 */
-const HA_MIN_QV = 2e6, HA_BATCH = 8, HA_LIMIT = 60;
+const HA_MIN_QV = 1e6, HA_BATCH = 8, HA_LIMIT = 60;
 function haSubText(txt){ const el = document.getElementById("haFlipSub"); if(el) el.textContent = txt; }
 function fmtKstHM(ms){ const d = new Date(ms + 9*3600*1000); const p = x=>String(x).padStart(2,"0"); return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
 function haFlipOf(klines){
@@ -1196,7 +1196,7 @@ function renderHaFlip(){
   const p = x=>String(x).padStart(2,"0");
   const asOf = document.getElementById("haFlipAsOf");
   if(asOf) asOf.textContent = `${p(h.at.getHours())}:${p(h.at.getMinutes())} 갱신`;
-  haSubText(`마감 15분봉 · 24h $2M+ 스캔 ${h.total}종${h.failed?` (실패 ${h.failed})`:''}${h.baseClose?` · 기준 ${fmtKstHM(h.baseClose)} KST 마감봉`:' · 기준 -'}`);
+  haSubText(`마감 15분봉 · 24h $1M+ 스캔 ${h.total}종${h.failed?` (실패 ${h.failed})`:''}${h.baseClose?` · 기준 ${fmtKstHM(h.baseClose)} KST 마감봉`:' · 기준 -'}`);
   const upCnt = document.getElementById("haUpCount"), dnCnt = document.getElementById("haDnCount");
   if(upCnt) upCnt.textContent = `${h.up.length}종`;
   if(dnCnt) dnCnt.textContent = `${h.dn.length}종`;
