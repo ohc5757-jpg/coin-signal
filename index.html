@@ -46,6 +46,8 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 .iv-strip .chip.sm.active{font-weight:800}
 .bb-chip.active{border-color:rgba(167,139,250,.75);background:rgba(139,92,246,.18);color:#c4b5fd}
 .vwap-chip.active{border-color:rgba(232,121,249,.75);background:rgba(217,70,239,.18);color:#f0abfc}
+.ema-chip.active{border-color:rgba(163,230,53,.75);background:rgba(132,204,22,.18);color:#bef264}
+.div-chip.active{border-color:rgba(52,211,153,.75);background:rgba(16,185,129,.18);color:#6ee7b7}
 .badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
 .badge-red{border-color:rgba(244,63,94,.45);background:var(--red-dim);color:#fb7185}
 .badge-green{border-color:rgba(34,197,94,.45);background:var(--green-dim);color:#4ade80}
@@ -206,13 +208,17 @@ canvas{display:block;width:100%}
         <button class="chip sm" data-iv="1M" type="button">월봉</button>
       </div>
     </div>
-    <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px" id="zoomStrip">
+    <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px;flex-wrap:wrap" id="zoomStrip">
       <span class="sub" id="zoomInfo" style="margin-right:auto">60봉 보기</span>
       <button class="chip sm bb-chip" id="bbBtn" type="button" aria-pressed="true" title="볼린저 밴드 (20, 2σ) 표시">BB</button>
       <button class="chip sm vwap-chip" id="vwapBtn" type="button" aria-pressed="true" title="VWAP (거래량 가중 평균가) 표시 · 장중 UTC 00:00 리셋 / 일·주·월봉 20봉 롤링">VWAP</button>
-      <button class="chip sm zbtn" id="zoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
-      <button class="chip sm zbtn" id="zoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
-      <button class="chip sm zbtn" id="zoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
+      <button class="chip sm ema-chip" id="ema9Btn" type="button" aria-pressed="false" title="EMA 9/20선 표시 (실제 종가 기준 · EMA20 점선 강조)">EMA9/20</button>
+      <button class="chip sm div-chip" id="divBtn" type="button" aria-pressed="true" title="RSI(14) 상승·하락 다이버전스 표시 (마감 봉 기준)">DIV</button>
+      <span class="row" style="gap:6px;flex:0 0 auto">
+        <button class="chip sm zbtn" id="zoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
+        <button class="chip sm zbtn" id="zoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
+        <button class="chip sm zbtn" id="zoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
+      </span>
     </div>
     <div class="chart-wrap" id="chartWrap" style="margin-top:8px">
       <canvas id="candleCanvas" height="260"></canvas>
@@ -225,6 +231,8 @@ canvas{display:block;width:100%}
       <span><i class="dot" style="background:#38bdf8"></i>EMA60</span>
       <span id="vwapLegend"><i class="dot" style="background:#e879f9"></i><span id="vwapLegendTxt">VWAP</span></span>
       <span id="bbLegend"><i class="dot" style="background:#a78bfa"></i>BB 20, 2σ (상/하)</span>
+      <span id="ema9Legend" style="display:none"><i class="dot" style="background:#a3e635"></i>EMA9/20 <span id="ema9LegendTxt" class="mono"></span></span>
+      <span id="divLegend"><i class="dot" style="background:#34d399"></i>RSI 다이버전스: <span id="divLegendTxt">없음</span></span>
       <span><i class="dot" style="background:#d8a94c"></i>90일 전고점</span>
       <span><i class="dot" style="background:#22c55e"></i>1차 매수</span>
       <span><i class="dot" style="background:#f43f5e"></i>손절</span>
@@ -411,6 +419,8 @@ const state = {
   viewOffset: 0,
   bb: lsGet("cbb") !== "0",
   vwap: lsGet("cvwap") !== "0",
+  ema9: lsGet("cema9") === "1",
+  div: lsGet("cdiv") !== "0",
 };
 function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const WARN_ICON = {danger:"🚨", warn:"⚠️", info:"ℹ️"};
@@ -485,6 +495,45 @@ function vwapCalc(arr, iv){
     if (sv > 0) out[i] = sp / sv;
   }
   return out;
+}
+/* RSI 정규 다이버전스: 마감 봉만 사용(진행 중 봉 제외). 스윙 피벗(좌우 look봉) 저점/고점 쌍에서 가격과 RSI가 반대로 간 경우를 찾는다 */
+function rsiDivergences(raw, rr, look=2, minGap=5, maxGap=45){
+  const res = {pairs: [], closedN: 0};
+  if(!raw || !rr || raw.length < look*2+3) return res;
+  let n = raw.length;
+  while(n > 0 && raw[n-1] && raw[n-1].open) n--; /* 진행 중(미마감) 봉 제외 */
+  res.closedN = n;
+  if(n < look*2+3) return res;
+  const cs = raw.map(b=>b.c);
+  const lows=[], highs=[];
+  for(let i=look;i<n-look;i++){
+    let isLow=true, isHigh=true;
+    for(let j=i-look;j<=i+look;j++){
+      if(j===i) continue;
+      if(cs[i] >= cs[j]) isLow=false;
+      if(cs[i] <= cs[j]) isHigh=false;
+    }
+    if(rr[i]==null || !isFinite(rr[i])) continue;
+    if(isLow) lows.push(i);
+    if(isHigh) highs.push(i);
+  }
+  const scan = (pivots, type)=>{
+    for(let a=1;a<pivots.length;a++){
+      const i2 = pivots[a];
+      for(let b=a-1;b>=0;b--){
+        const i1 = pivots[b], gap = i2 - i1;
+        if(gap > maxGap) break;
+        if(gap < minGap) continue;
+        const p1=cs[i1], p2=cs[i2], r1=rr[i1], r2=rr[i2];
+        if(r1==null || r2==null || !isFinite(r1) || !isFinite(r2)) continue;
+        if(type==="bull" && p2 < p1 && r2 > r1 && r1 < 45){ res.pairs.push({type, i1, i2}); break; }
+        if(type==="bear" && p2 > p1 && r2 < r1 && r1 > 55){ res.pairs.push({type, i1, i2}); break; }
+      }
+    }
+  };
+  scan(lows, "bull"); scan(highs, "bear");
+  res.pairs.sort((a,b)=>a.i2-b.i2);
+  return res;
 }
 function rsi(cs,n=14){ if(cs.length<n+1) return cs.map(()=>50); let g=[],l=[]; for(let i=1;i<cs.length;i++){g.push(Math.max(cs[i]-cs[i-1],0)); l.push(Math.max(cs[i-1]-cs[i],0));} let ag=g.slice(0,n).reduce((a,b)=>a+b,0)/n, al=l.slice(0,n).reduce((a,b)=>a+b,0)/n; const out=Array(n).fill(null).concat([al===0?100:100-100/(1+ag/al)]); for(let i=n;i<g.length;i++){ag=(ag*(n-1)+g[i])/n; al=(al*(n-1)+l[i])/n; out.push(al===0?100:100-100/(1+ag/al));} return out; }
 function fngLabel(v){ if(v<=24)return"극단공포"; if(v<=44)return"공포"; if(v<=55)return"중립"; if(v<=75)return"탐욕"; return"극단탐욕"; }
@@ -915,9 +964,10 @@ function drawChart(){
   const raw = chartRaw();
   const haAll = heikinAshi(raw);
   document.getElementById("chartTitle").textContent = `${state.coin.sym.replace("USDT","")} 차트 · ${IV_LABEL[iv]||iv} · HA`;
-  const cs = raw.map(x=>x.c), e20 = ema(cs,20), e60 = ema(cs,60), rr = rsi(cs,14), bb = bollinger(cs,20,2);
+  const cs = raw.map(x=>x.c), e20 = ema(cs,20), e60 = ema(cs,60), e9 = ema(cs,9), rr = rsi(cs,14), bb = bollinger(cs,20,2);
   const bbOn = !!state.bb;
   const vwapOn = !!state.vwap;
+  const ema9On = !!state.ema9, divOn = !!state.div;
   const vwAll = vwapCalc(raw, iv);
   const vwRoll = (iv === "1d" || iv === "1w" || iv === "1M");
   const vwLbl = vwRoll ? "VWAP(20)" : "VWAP";
@@ -927,9 +977,27 @@ function drawChart(){
   const cv0 = clampView();
   const vc = cv0.vc, vo = Math.round(cv0.vo);
   const end = total - vo, start = end - vc;
-  const view = raw.slice(start, end), viewHa = haAll.slice(start, end), v20 = e20.slice(start, end), v60 = e60.slice(start, end), vr = rr.slice(start, end);
+  const view = raw.slice(start, end), viewHa = haAll.slice(start, end), v20 = e20.slice(start, end), v60 = e60.slice(start, end), v9 = e9.slice(start, end), vr = rr.slice(start, end);
   const vbbU = bb.up.slice(start, end), vbbM = bb.mid.slice(start, end), vbbL = bb.lo.slice(start, end);
   const vvw = vwAll.slice(start, end);
+  /* RSI 정규 다이버전스: 전체 마감 봉에서 피벗 쌍을 찾고, 보이는 구간에 양끝이 모두 들어온 것만 골라 그린다 */
+  const divRes = rsiDivergences(raw, rr);
+  let divVis = [];
+  if (divOn && divRes.pairs.length) {
+    const visP = divRes.pairs.filter(p => p.i1 >= start && p.i2 < end && vr[p.i1-start]!=null && vr[p.i2-start]!=null);
+    for (const type of ["bull","bear"]) {
+      const arr = visP.filter(p=>p.type===type).sort((a,b)=>b.i2-a.i2);
+      let lastStart = Infinity, cnt = 0;
+      for (const p of arr) { if (p.i2 <= lastStart && cnt < 3) { divVis.push(p); lastStart = p.i1; cnt++; } }
+    }
+    divVis.sort((a,b)=>a.i2-b.i2);
+  }
+  const divBull = divVis.some(p=>p.type==="bull"), divBear = divVis.some(p=>p.type==="bear");
+  const divTxt = divBull && divBear ? "▲상승 ▼하락" : divBull ? "▲ 상승 다이버전스" : divBear ? "▼ 하락 다이버전스" : "다이버전스 없음";
+  const dl = document.getElementById("divLegendTxt");
+  if (dl) { dl.textContent = divTxt; dl.style.color = divBull && divBear ? "#fbbf24" : divBull ? "#4ade80" : divBear ? "#fb7185" : ""; }
+  const el9 = document.getElementById("ema9LegendTxt");
+  if (el9) el9.textContent = (e9.length && e20.length) ? `EMA9 ${fmtP(e9[e9.length-1])} · EMA20 ${fmtP(e20[e20.length-1])}` : "-";
   const zi = document.getElementById("zoomInfo");
   if (zi) zi.textContent = `${vc}봉 보기${vo>0?` · +${vo}봉 전`:''}`;
   const dpr = Math.min(window.devicePixelRatio||1,2);
@@ -969,7 +1037,30 @@ function drawChart(){
   }
   const bw=Math.max(2,Math.min(8,sx*0.65));
   viewHa.forEach((b,i)=>{const x=xOf(i),col=b.c>=b.o?"#22c55e":"#f43f5e"; ctx.strokeStyle=col;ctx.globalAlpha=b.open?0.55:0.95; ctx.beginPath();ctx.moveTo(x,yOf(b.h));ctx.lineTo(x,yOf(b.l));ctx.stroke(); ctx.fillStyle=col;ctx.fillRect(x-bw/2,Math.min(yOf(b.o),yOf(b.c)),bw,Math.max(1.5,Math.abs(yOf(b.c)-yOf(b.o)))); ctx.globalAlpha=1;});
-  [[v20,"#f59e0b"],[v60,"#38bdf8"]].forEach(([arr,col])=>{ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();arr.forEach((v,i)=>i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)));ctx.stroke();});
+  [[v20,"#f59e0b"],[v60,"#38bdf8"]].forEach(([arr,col])=>{ctx.save();ctx.strokeStyle=col;ctx.lineWidth=1.5;if(ema9On && col==="#f59e0b"){ctx.strokeStyle="#fbbf24";ctx.lineWidth=1.8;ctx.setLineDash([5,3]);}ctx.beginPath();arr.forEach((v,i)=>i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)));ctx.stroke();ctx.restore();});
+  if (ema9On && v9.length) { ctx.save(); ctx.strokeStyle="#a3e635"; ctx.lineWidth=1.6; ctx.lineJoin="round"; ctx.setLineDash([]); ctx.beginPath(); v9.forEach((v,i)=>{ if(v==null||!isFinite(v)) return; i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)); }); ctx.stroke(); ctx.restore(); }
+  if (divOn && divVis.length) {
+    ctx.save(); ctx.beginPath(); ctx.rect(pL, pT, cw, ch); ctx.clip();
+    divVis.forEach(p=>{
+      const col = p.type==="bull" ? "#22c55e" : "#f43f5e";
+      [p.i1-start, p.i2-start].forEach(j=>{
+        if (j<0 || j>=viewHa.length) return;
+        const x = xOf(j);
+        if (p.type==="bull") {
+          const y = yOf(viewHa[j].l) + 3;
+          if (y > H-pB-6) return;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-3.2, y+5); ctx.lineTo(x+3.2, y+5); ctx.closePath();
+        } else {
+          const y = yOf(viewHa[j].h) - 3;
+          if (y < pT+6) return;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-3.2, y-5); ctx.lineTo(x+3.2, y-5); ctx.closePath();
+        }
+        ctx.fillStyle = "rgba(8,16,24,.85)"; ctx.fill();
+        ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke();
+      });
+    });
+    ctx.restore();
+  }
   if (vwapOn) {
     const vi=[]; for(let i=0;i<view.length;i++) if(vvw[i]!=null && isFinite(vvw[i])) vi.push(i);
     if (vi.length) {
@@ -987,12 +1078,47 @@ function drawChart(){
   vtx.fillText(fmtVol(vmax), W-pR+4, 10);
   vtx.save(); vtx.strokeStyle="#192232"; vtx.setLineDash([3,3]); vtx.beginPath(); vtx.moveTo(pL,vT); vtx.lineTo(W-pR,vT); vtx.stroke(); vtx.restore();
   view.forEach((b,i)=>{ const x=xOf(i), h=Math.max(1,(b.v/vmax)*vH), col=b.c>=b.o?"#22c55e":"#f43f5e"; vtx.globalAlpha=b.open?0.4:0.85; vtx.fillStyle=col; vtx.fillRect(x-bw/2, vB-h, bw, h); vtx.globalAlpha=1; });
-  const rT=12,rB=10,rH=RH-rT-rB,ry=v=>rT+(1-v/100)*rH;
+  const rT=15,rB=10,rH=RH-rT-rB,ry=v=>rT+(1-v/100)*rH;
   [30,70].forEach(lv=>{rtx.save();rtx.strokeStyle=lv===70?"rgba(244,63,94,.45)":"rgba(56,189,248,.45)";rtx.setLineDash([3,3]);rtx.beginPath();rtx.moveTo(pL,ry(lv));rtx.lineTo(W-pR,ry(lv));rtx.stroke();rtx.restore();});
   rtx.strokeStyle="#f59e0b";rtx.lineWidth=1.4;rtx.beginPath();let st=false;vr.forEach((v,i)=>{if(v==null)return; if(!st){rtx.moveTo(xOf(i),ry(v));st=true;}else rtx.lineTo(xOf(i),ry(v));});rtx.stroke();
-  rtx.fillStyle="#8a9bb3";rtx.font="10px sans-serif";rtx.fillText(`RSI 14 (${(vr[vr.length-1]||50).toFixed(1)})`,pL+4,10);
+  const rsiLbl = `RSI 14 (${(vr[vr.length-1]||50).toFixed(1)})`;
+  rtx.fillStyle="#8a9bb3";rtx.font="10px sans-serif";rtx.fillText(rsiLbl,pL+4,11);
+  if (divOn) {
+    const lw = rtx.measureText(rsiLbl).width;
+    rtx.font = "bold 9.5px sans-serif";
+    const pw = rtx.measureText(divTxt).width + 10;
+    const px = Math.min(W - pR - pw, pL + 4 + lw + 8);
+    const pcol = divBull && divBear ? "#fbbf24" : divBull ? "#4ade80" : divBear ? "#fb7185" : "#8a9bb3";
+    const pbg = divBull && divBear ? "rgba(245,158,11,.16)" : divBull ? "rgba(34,197,94,.16)" : divBear ? "rgba(244,63,94,.16)" : "rgba(138,155,179,.08)";
+    const pbd = divBull && divBear ? "rgba(245,158,11,.55)" : divBull ? "rgba(34,197,94,.55)" : divBear ? "rgba(244,63,94,.55)" : "rgba(138,155,179,.3)";
+    rtx.beginPath();
+    if (rtx.roundRect) rtx.roundRect(px, 1, pw, 13, 6.5); else rtx.rect(px, 1, pw, 13);
+    rtx.fillStyle = pbg; rtx.fill(); rtx.strokeStyle = pbd; rtx.lineWidth = 1; rtx.stroke();
+    rtx.fillStyle = pcol; rtx.fillText(divTxt, px + 5, 10.5);
+  }
+  if (divOn && divVis.length) {
+    rtx.save(); rtx.beginPath(); rtx.rect(pL, 0, cw, RH); rtx.clip();
+    divVis.forEach(p=>{
+      const j1 = p.i1 - start, j2 = p.i2 - start;
+      const col = p.type==="bull" ? "#22c55e" : "#f43f5e";
+      const x1 = xOf(j1), y1 = ry(vr[j1]), x2 = xOf(j2), y2 = ry(vr[j2]);
+      rtx.strokeStyle = col; rtx.lineWidth = 1.3; rtx.setLineDash([]);
+      rtx.beginPath(); rtx.moveTo(x1, y1); rtx.lineTo(x2, y2); rtx.stroke();
+      rtx.fillStyle = col;
+      [[x1,y1],[x2,y2]].forEach(([x,y])=>{ rtx.beginPath(); rtx.arc(x, y, 2.5, 0, Math.PI*2); rtx.fill(); });
+      const t = p.type==="bull" ? "▲상승" : "▼하락";
+      rtx.font = "bold 9px sans-serif";
+      const tw = rtx.measureText(t).width;
+      const lx = Math.max(pL+2, Math.min(W-pR-tw-2, x2 - tw/2));
+      let ly = p.type==="bull" ? y2 + 11 : y2 - 5;
+      ly = Math.max(24, Math.min(RH-3, ly));
+      rtx.fillStyle = "rgba(8,16,24,.82)"; rtx.fillRect(lx-2, ly-8, tw+4, 10);
+      rtx.fillStyle = col; rtx.fillText(t, lx, ly);
+    });
+    rtx.restore();
+  }
   const tip=document.getElementById("chartTip");
-  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx],hb=viewHa[idx];tip.style.display="block";const bbTxt=bbOn&&vbbU[idx]!=null?`<br>BB 상 ${fmtP(vbbU[idx])} · 하 ${fmtP(vbbL[idx])}`:"";const vwapTxt=vwapOn&&vvw[idx]!=null?`<br>${vwLbl} ${fmtP(vvw[idx])}`:"";tip.innerHTML=`${b.d} · HA<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}${vwapTxt}<br>HA 시 ${fmtP(hb.o)} → 종 ${fmtP(hb.c)}${bbTxt}<br>V: ${fmtVol(b.v)}`;};
+  cc.onpointermove=e=>{const r=cc.getBoundingClientRect();const idx=Math.max(0,Math.min(view.length-1,Math.floor((e.clientX-r.left-pL)/sx)));const b=view[idx],hb=viewHa[idx];tip.style.display="block";const bbTxt=bbOn&&vbbU[idx]!=null?`<br>BB 상 ${fmtP(vbbU[idx])} · 하 ${fmtP(vbbL[idx])}`:"";const vwapTxt=vwapOn&&vvw[idx]!=null?`<br>${vwLbl} ${fmtP(vvw[idx])}`:"";const emaTxt=ema9On&&v9[idx]!=null?`<br>EMA9 ${fmtP(v9[idx])} · EMA20 ${fmtP(v20[idx])}`:"";tip.innerHTML=`${b.d} · HA<br>C: ${fmtP(b.c)} · RSI ${(vr[idx]||50).toFixed(1)}${vwapTxt}${emaTxt}<br>HA 시 ${fmtP(hb.o)} → 종 ${fmtP(hb.c)}${bbTxt}<br>V: ${fmtVol(b.v)}`;};
   cc.onpointerleave=()=>{tip.style.display="none";};
 }
 
@@ -1441,10 +1567,26 @@ function applyVwapBtn(){
   const lg = document.getElementById("vwapLegend"); if(lg) lg.style.display = state.vwap ? "" : "none";
 }
 document.getElementById("vwapBtn").onclick = ()=>{ state.vwap = !state.vwap; lsSet("cvwap", state.vwap ? "1" : "0"); applyVwapBtn(); drawChart(); };
+function applyEma9Btn(){
+  const b = document.getElementById("ema9Btn"); if(!b) return;
+  b.classList.toggle("active", !!state.ema9);
+  b.setAttribute("aria-pressed", state.ema9 ? "true" : "false");
+  const lg = document.getElementById("ema9Legend"); if(lg) lg.style.display = state.ema9 ? "" : "none";
+}
+document.getElementById("ema9Btn").onclick = ()=>{ state.ema9 = !state.ema9; lsSet("cema9", state.ema9 ? "1" : "0"); applyEma9Btn(); drawChart(); };
+function applyDivBtn(){
+  const b = document.getElementById("divBtn"); if(!b) return;
+  b.classList.toggle("active", !!state.div);
+  b.setAttribute("aria-pressed", state.div ? "true" : "false");
+  const lg = document.getElementById("divLegend"); if(lg) lg.style.display = state.div ? "" : "none";
+}
+document.getElementById("divBtn").onclick = ()=>{ state.div = !state.div; lsSet("cdiv", state.div ? "1" : "0"); applyDivBtn(); drawChart(); };
 window.addEventListener("resize", drawChart);
 
 applyBbBtn();
 applyVwapBtn();
+applyEma9Btn();
+applyDivBtn();
 renderWatchlist();
 renderFavList();
 loadFng();
