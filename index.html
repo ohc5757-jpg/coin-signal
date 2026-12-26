@@ -73,6 +73,17 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 .scan-item.active{border-color:var(--gold);background:var(--gold-dim)}
 #moverList{max-height:360px}
 #highList{max-height:360px}
+#haUpList,#haDnList{max-height:220px;margin-top:0}
+.ha-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
+@media (min-width:560px){.ha-grid{grid-template-columns:1fr 1fr}}
+.ha-col{border:1px solid var(--line);border-radius:12px;background:var(--surface2);padding:8px;min-width:0}
+.ha-col.up{border-color:rgba(34,197,94,.42);background:linear-gradient(180deg,rgba(34,197,94,.10),rgba(34,197,94,0) 48px),var(--surface2)}
+.ha-col.dn{border-color:rgba(244,63,94,.42);background:linear-gradient(180deg,rgba(244,63,94,.10),rgba(244,63,94,0) 48px),var(--surface2)}
+.ha-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:1px 2px 6px}
+.ha-col .scan-item{background:var(--surface)}
+.ha-col.up .scan-item{border-left:3px solid rgba(34,197,94,.65)}
+.ha-col.dn .scan-item{border-left:3px solid rgba(244,63,94,.65)}
+.ha-col .scan-item.active{border-color:var(--gold);background:var(--gold-dim)}
 .ls-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:#1d2738;margin-top:8px}
 .ls-long{background:linear-gradient(90deg,#15803d,#22c55e);height:100%}
 .ls-short{background:linear-gradient(90deg,#f43f5e,#fb7185);height:100%}
@@ -175,6 +186,36 @@ canvas{display:block;width:100%}
       <div class="stat"><div class="k">90일 전고점</div><div class="v" id="coinCh90">-</div></div>
       <div class="stat"><div class="k">전고점 대비</div><div class="v" id="coinHd">-</div></div>
     </div>
+  </div>
+
+  <div class="card" id="haFlipCard">
+    <div class="between">
+      <div>
+        <div class="title">15분봉 HA 전환 <span style="font-size:12px;font-weight:600;color:var(--muted)">(음→양 / 양→음)</span></div>
+        <div class="sub" id="haFlipSub">마감 15분봉 · 스테이블 제외 · 24h $2M+ 스캔</div>
+      </div>
+      <div class="row" style="gap:6px;flex:0 0 auto">
+        <span class="sub mono" id="haFlipAsOf" style="text-align:right">-</span>
+        <button class="chip sm" id="haFlipRefresh" type="button">새로고침</button>
+      </div>
+    </div>
+    <div class="ha-grid">
+      <div class="ha-col up">
+        <div class="ha-head">
+          <span class="badge badge-green">▲ 음→양 전환 (상승)</span>
+          <span class="sub mono" id="haUpCount" style="font-weight:800;color:#4ade80">0종</span>
+        </div>
+        <div class="scan-list" id="haUpList"><div class="sub" style="padding:8px 2px">불러오는 중…</div></div>
+      </div>
+      <div class="ha-col dn">
+        <div class="ha-head">
+          <span class="badge badge-red">▼ 양→음 전환 (하락)</span>
+          <span class="sub mono" id="haDnCount" style="font-weight:800;color:#fb7185">0종</span>
+        </div>
+        <div class="scan-list" id="haDnList"><div class="sub" style="padding:8px 2px">불러오는 중…</div></div>
+      </div>
+    </div>
+    <div class="sub" style="margin-top:7px;line-height:1.45">직전 마감 15분봉과 비교해 HA 캔들 색이 바뀐 종목 · 종목을 누르면 15분봉 차트로 열림</div>
   </div>
 
   <div class="card" id="lsCard">
@@ -352,6 +393,8 @@ const state = {
   high: null,
   highFilter: "all",
   highScanning: false,
+  haFlip: null,
+  haScanning: false,
   ls: null,
   lsCode: null,
   dailyCache: {},
@@ -379,6 +422,7 @@ async function loadWarnings(){
   renderFavList();
   renderHigh();
   renderMovers();
+  renderHaFlip();
 }
 function renderWarnBox(){
   const el = document.getElementById("coinWarnBox"); if(!el) return;
@@ -524,6 +568,7 @@ async function loadCoin(sym){
   renderWarnBox();
   renderHigh();
   renderMovers();
+  renderHaFlip();
   loadLongShort(sym);
   document.getElementById("heroCard").classList.add("loading");
   try{
@@ -1085,6 +1130,102 @@ function renderMovers(){
   });
 }
 
+/* 15분봉 하이킨 아시 전환: 마감 완료된 15분봉(closeTime < now)만으로 HA를 계산해 음→양 / 양→음 전환을 분리 표시 */
+const HA_MIN_QV = 2e6, HA_BATCH = 8, HA_LIMIT = 60;
+const HA_SUB_DEFAULT = "마감 15분봉 · 스테이블 제외 · 24h $2M+ 스캔";
+function haSubText(txt){ const el = document.getElementById("haFlipSub"); if(el) el.textContent = txt; }
+function fmtKstHM(ms){ const d = new Date(ms + 9*3600*1000); const p = x=>String(x).padStart(2,"0"); return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
+function haFlipOf(klines){
+  const closed = klines.filter(x=>!x.open); /* 마감 완료 봉만 사용 */
+  if(closed.length < 2) return null;
+  const ha = heikinAshi(closed);
+  const p2 = ha[ha.length-2], p1 = ha[ha.length-1];
+  const dir = b => b.c > b.o ? 1 : (b.c < b.o ? -1 : 0);
+  const d2 = dir(p2), d1 = dir(p1);
+  if(d2 === 0 || d1 === 0 || d2 === d1) return null; /* 도지·무변화 제외 */
+  return {kind: d2 < 0 ? "up" : "dn", baseClose: closed[closed.length-1].ts + 15*60*1000};
+}
+async function loadHaFlip(force){
+  if(state.haScanning) return;
+  state.haScanning = true;
+  const btn = document.getElementById("haFlipRefresh");
+  if(btn){ btn.disabled = true; btn.textContent = "스캔중…"; }
+  let failed = 0;
+  try{
+    const ticks = await getTickers24h(!!force);
+    const cands = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&+t.quoteVolume>=HA_MIN_QV);
+    haSubText(`스캔 중... 0/${cands.length}`);
+    const up = [], dn = [];
+    let baseClose = 0;
+    for(let i=0;i<cands.length;i+=HA_BATCH){
+      const batch = cands.slice(i,i+HA_BATCH);
+      const res = await Promise.all(batch.map(async t=>{
+        try{
+          const kl = await getKlines(t.symbol, "15m", HA_LIMIT);
+          const f = haFlipOf(kl);
+          if(!f) return null;
+          const lp = +t.lastPrice;
+          if(!(lp>0)) return null;
+          return {code:t.symbol, name:t.symbol.replace("USDT",""), price:lp, pct24:+t.priceChangePercent, qv:+t.quoteVolume/1e6, kind:f.kind, baseClose:f.baseClose};
+        }catch(e){ failed++; return null; }
+      }));
+      res.forEach(x=>{ if(!x) return; baseClose = Math.max(baseClose, x.baseClose); (x.kind==="up"?up:dn).push(x); });
+      haSubText(`스캔 중... ${Math.min(cands.length, i+HA_BATCH)}/${cands.length}`);
+    }
+    up.sort((a,b)=>b.qv-a.qv); dn.sort((a,b)=>b.qv-a.qv);
+    state.haFlip = {up, dn, total:cands.length, failed, baseClose, at:new Date()};
+    renderHaFlip();
+  }catch(e){
+    if(!state.haFlip){
+      haSubText("15분봉 목록을 불러오지 못했어요 · 잠시 후 ‘새로고침’을 다시 눌러 주세요");
+      const el1 = document.getElementById("haUpList"), el2 = document.getElementById("haDnList");
+      if(el1) el1.innerHTML = `<div class="sub" style="padding:8px 2px">불러오지 못했어요.</div>`;
+      if(el2) el2.innerHTML = `<div class="sub" style="padding:8px 2px">불러오지 못했어요.</div>`;
+    }
+  }finally{
+    state.haScanning = false;
+    if(btn){ btn.disabled = false; btn.textContent = "새로고침"; }
+    if(state.haFlip){ const sub = document.getElementById("haFlipSub"); if(sub && sub.textContent.startsWith("스캔 중")) renderHaFlip(); }
+  }
+}
+function renderHaFlip(){
+  const h = state.haFlip; if(!h) return;
+  const p = x=>String(x).padStart(2,"0");
+  const asOf = document.getElementById("haFlipAsOf");
+  if(asOf) asOf.textContent = `${p(h.at.getHours())}:${p(h.at.getMinutes())} 갱신`;
+  haSubText(`마감 15분봉 · 24h $2M+ 스캔 ${h.total}종${h.failed?` (실패 ${h.failed})`:''}${h.baseClose?` · 기준 ${fmtKstHM(h.baseClose)} KST 마감봉`:' · 기준 -'}`);
+  const upCnt = document.getElementById("haUpCount"), dnCnt = document.getElementById("haDnCount");
+  if(upCnt) upCnt.textContent = `${h.up.length}종`;
+  if(dnCnt) dnCnt.textContent = `${h.dn.length}종`;
+  const rowHtml = r => `<div class="scan-item ${r.code===state.code?'active':''}" data-code="${escHtml(r.code)}">
+    <div style="min-width:0">
+      <div class="row" style="gap:5px;flex-wrap:wrap"><span style="font-size:14px;font-weight:800">${escHtml(r.name)}</span>${wbadgeHtml(warnOf(r.code))}</div>
+      <div class="sub mono">${fmtP(r.price)}</div>
+    </div>
+    <div class="mover-arc">
+      <div class="arc-pct mono ${r.pct24>=0?'up':'dn'}">${fmtPct(r.pct24)}</div>
+      <div class="arc-qv mono">$${r.qv.toFixed(1)}M</div>
+    </div>
+  </div>`;
+  const upEl = document.getElementById("haUpList"), dnEl = document.getElementById("haDnList");
+  if(upEl){
+    upEl.innerHTML = h.up.length ? h.up.map(rowHtml).join("") : `<div class="sub" style="padding:8px 2px">마지막 마감봉 기준 음→양 전환 종목이 없어요.</div>`;
+    upEl.querySelectorAll(".scan-item").forEach(it=>it.onclick=()=>openCoinIv(it.dataset.code, "15m"));
+  }
+  if(dnEl){
+    dnEl.innerHTML = h.dn.length ? h.dn.map(rowHtml).join("") : `<div class="sub" style="padding:8px 2px">마지막 마감봉 기준 양→음 전환 종목이 없어요.</div>`;
+    dnEl.querySelectorAll(".scan-item").forEach(it=>it.onclick=()=>openCoinIv(it.dataset.code, "15m"));
+  }
+}
+function openCoinIv(code, iv){
+  if(iv && IV_LABEL[iv]){
+    state.interval = iv;
+    document.querySelectorAll("#ivStrip button").forEach(x=>x.classList.toggle("active", x.dataset.iv===iv));
+  }
+  loadCoin(code);
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
 async function runScan(force){
   if(state.scanning) return;
   state.scanning = true;
@@ -1240,6 +1381,7 @@ document.querySelectorAll("#highFilter button").forEach(b=>b.onclick=()=>{docume
 document.querySelectorAll("#scanFilter button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#scanFilter button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.scanFilter=b.dataset.gf;renderScan();});
 document.querySelectorAll("#moverFilter button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#moverFilter button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.moverFilter=b.dataset.mf;renderMovers();});
 document.getElementById("moverRefresh").onclick = ()=>loadMovers(false, true);
+document.getElementById("haFlipRefresh").onclick = ()=>loadHaFlip(true);
 setInterval(()=>{ if(document.hidden) return; loadMovers(true); }, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && state.movers && Date.now()-state.movers.at.getTime()>=60000) loadMovers(true); });
 document.getElementById("searchForm").onsubmit = e=>{e.preventDefault(); const v=document.getElementById("searchInput").value.trim(); if(v) loadCoin(v);};
@@ -1258,6 +1400,7 @@ async function refreshAll(){
       loadCmc(true),
       loadCoin(state.code),
       loadMovers(false, true),
+      (async ()=>{ await waitIdle(()=>state.haScanning); await loadHaFlip(true); })(),
       (async ()=>{ for(let k=0;k<3;k++){ await waitIdle(()=>state.highScanning); const prev = state.high; await runHighScan(false, true); if(state.high !== prev) return; } })(),
       (async ()=>{ if(!state.scan) return; for(let k=0;k<3;k++){ await waitIdle(()=>state.scanning); const prev = state.scan; await runScan(true); if(state.scan !== prev) return; } })(),
     ]);
@@ -1299,6 +1442,7 @@ loadWarnings();
 loadMovers();
 loadCoin("HOMEUSDT");
 setTimeout(()=>runHighScan(true), 400);
+setTimeout(()=>loadHaFlip(), 450);
 </script>
 </body>
 </html>
