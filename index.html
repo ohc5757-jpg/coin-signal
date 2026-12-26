@@ -79,6 +79,7 @@ body{padding:calc(12px + env(safe-area-inset-top)) 12px calc(36px + env(safe-are
 #haUpList,#haDnList{max-height:220px;margin-top:0}
 .ha-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
 @media (min-width:560px){.ha-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:559px){.ha-dir{display:none}}
 .ha-col{border:1px solid var(--line);border-radius:12px;background:var(--surface2);padding:8px;min-width:0}
 .ha-col.up{border-color:rgba(34,197,94,.42);background:linear-gradient(180deg,rgba(34,197,94,.10),rgba(34,197,94,0) 48px),var(--surface2)}
 .ha-col.dn{border-color:rgba(244,63,94,.42);background:linear-gradient(180deg,rgba(244,63,94,.10),rgba(244,63,94,0) 48px),var(--surface2)}
@@ -194,7 +195,7 @@ canvas{display:block;width:100%}
   <div class="card" id="haFlipCard">
     <div class="between">
       <div>
-        <div class="title">15분봉 HA 전환 <span style="font-size:12px;font-weight:600;color:var(--muted)">(음→양 / 양→음)</span></div>
+        <div class="title">15분봉 HA 전환 <span class="ha-dir" style="font-size:12px;font-weight:600;color:var(--muted)">(음→양 / 양→음)</span></div>
         <div class="sub" id="haFlipSub">마감 15분봉 · 스테이블 제외 · 24h $2M+ 스캔</div>
       </div>
       <div class="row" style="gap:6px;flex:0 0 auto">
