@@ -202,12 +202,14 @@ canvas{display:block;width:100%}
         <button class="chip sm active" data-iv="1h" type="button">1시간봉</button>
         <button class="chip sm" data-iv="4h" type="button">4시간봉</button>
         <button class="chip sm" data-iv="1d" type="button">일봉</button>
+        <button class="chip sm" data-iv="1w" type="button">주봉</button>
+        <button class="chip sm" data-iv="1M" type="button">월봉</button>
       </div>
     </div>
     <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px" id="zoomStrip">
       <span class="sub" id="zoomInfo" style="margin-right:auto">60봉 보기</span>
       <button class="chip sm bb-chip" id="bbBtn" type="button" aria-pressed="true" title="볼린저 밴드 (20, 2σ) 표시">BB</button>
-      <button class="chip sm vwap-chip" id="vwapBtn" type="button" aria-pressed="true" title="VWAP (거래량 가중 평균가) 표시 · 장중 UTC 00:00 리셋 / 일봉 20일">VWAP</button>
+      <button class="chip sm vwap-chip" id="vwapBtn" type="button" aria-pressed="true" title="VWAP (거래량 가중 평균가) 표시 · 장중 UTC 00:00 리셋 / 일·주·월봉 20봉 롤링">VWAP</button>
       <button class="chip sm zbtn" id="zoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
       <button class="chip sm zbtn" id="zoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
       <button class="chip sm zbtn" id="zoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
@@ -443,7 +445,7 @@ function loadFavs(){ const o={}; try{for(let i=0;i<localStorage.length;i++){cons
 function fmtP(v){ if(v==null||isNaN(v)) return "-"; if(Math.abs(v)>=100) return "$"+v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); if(Math.abs(v)>=1) return "$"+v.toFixed(4); if(Math.abs(v)>=0.01) return "$"+v.toFixed(5); return "$"+v.toFixed(6); }
 function fmtPct(v){ return (v>0?"+":"")+Number(v).toFixed(2)+"%"; }
 function showErr(m){ const e=document.getElementById("errBox"); e.textContent=m||""; e.style.display=m?"block":"none"; }
-function ema(vals,n){ const k=2/(n+1),out=[vals[0]]; for(let i=1;i<vals.length;i++) out.push(vals[i]*k+out[i-1]*(1-k)); return out; }
+function ema(vals,n){ if(!vals||!vals.length) return []; const k=2/(n+1),out=[vals[0]]; for(let i=1;i<vals.length;i++) out.push(vals[i]*k+out[i-1]*(1-k)); return out; }
 /* 볼린저 밴드: 실제 종가 기준, 기간 20, 모표준편차 × 2 (하이킨 아시 아님) */
 function bollinger(cs, n=20, k=2){
   const mid = Array(cs.length).fill(null), up = Array(cs.length).fill(null), lo = Array(cs.length).fill(null);
@@ -459,15 +461,16 @@ function bollinger(cs, n=20, k=2){
   }
   return {mid, up, lo};
 }
-/* VWAP: 실제 OHLCV(HA 아님) 기준. 장중=UTC 00:00 일일 리셋 누적, 일봉=20일 롤링 */
+/* VWAP: 실제 OHLCV(HA 아님) 기준. 장중=UTC 00:00 일일 리셋 누적, 일봉=20일 롤링, 주봉·월봉=20봉 롤링(상장 봉이 20개 미만이면 첫 봉부터 있는 봉 누적) */
 function vwapCalc(arr, iv){
   const n = arr.length, out = Array(n).fill(null);
   const bvOf = b => (b.bv!=null && isFinite(b.bv) && b.bv>0) ? b.bv : 0;
   const tpOf = b => (b.h + b.l + b.c) / 3;
-  if (iv === "1d") {
-    for (let i = 19; i < n; i++) {
+  if (iv === "1d" || iv === "1w" || iv === "1M") {
+    const W = 20, from = iv === "1d" ? W - 1 : 0;
+    for (let i = from; i < n; i++) {
       let sp = 0, sv = 0;
-      for (let j = i - 19; j <= i; j++) { const bv = bvOf(arr[j]); if (bv > 0) { sp += tpOf(arr[j]) * bv; sv += bv; } }
+      for (let j = Math.max(0, i - W + 1); j <= i; j++) { const bv = bvOf(arr[j]); if (bv > 0) { sp += tpOf(arr[j]) * bv; sv += bv; } }
       if (sv > 0) out[i] = sp / sv;
     }
     return out;
@@ -485,7 +488,10 @@ function vwapCalc(arr, iv){
 }
 function rsi(cs,n=14){ if(cs.length<n+1) return cs.map(()=>50); let g=[],l=[]; for(let i=1;i<cs.length;i++){g.push(Math.max(cs[i]-cs[i-1],0)); l.push(Math.max(cs[i-1]-cs[i],0));} let ag=g.slice(0,n).reduce((a,b)=>a+b,0)/n, al=l.slice(0,n).reduce((a,b)=>a+b,0)/n; const out=Array(n).fill(null).concat([al===0?100:100-100/(1+ag/al)]); for(let i=n;i<g.length;i++){ag=(ag*(n-1)+g[i])/n; al=(al*(n-1)+l[i])/n; out.push(al===0?100:100-100/(1+ag/al));} return out; }
 function fngLabel(v){ if(v<=24)return"극단공포"; if(v<=44)return"공포"; if(v<=55)return"중립"; if(v<=75)return"탐욕"; return"극단탐욕"; }
-function fmtDate(ms, iv){ const d=new Date(ms+9*3600*1000); const p=x=>String(x).padStart(2,"0"); return iv==="1d"?`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}`:`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
+function fmtDate(ms, iv){ const d=new Date(ms+9*3600*1000); const p=x=>String(x).padStart(2,"0"); const yy=String(d.getUTCFullYear()).slice(-2);
+  if (iv==="1M") return `${yy}/${p(d.getUTCMonth()+1)}`;
+  if (iv==="1w") return `${yy}/${p(d.getUTCMonth()+1)}/${p(d.getUTCDate())}`;
+  return iv==="1d"?`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}`:`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
 
 async function getKlines(sym, iv, lim){
   const r = await fetch(`${BASE}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${lim}`);
@@ -576,9 +582,10 @@ async function loadCoin(sym){
   loadLongShort(sym);
   document.getElementById("heroCard").classList.add("loading");
   try{
-    const [dk, hk, m15, m5, m30, h4, t24r] = await Promise.all([
+    const [dk, hk, m15, m5, m30, h4, wk, mn, t24r] = await Promise.all([
       getKlines(sym,"1d",95), getKlines(sym,"1h",120), getKlines(sym,"15m",60),
       getKlines(sym,"5m",120), getKlines(sym,"30m",120), getKlines(sym,"4h",120),
+      getKlines(sym,"1w",150), getKlines(sym,"1M",120),
       fetch(`${BASE}/api/v3/ticker/24hr?symbol=${sym}`)
     ]);
     if (!t24r.ok) throw new Error("없는 코인이거나 조회 실패");
@@ -619,7 +626,7 @@ async function loadCoin(sym){
     const tp1 = buy1 + risk*2, tp2 = buy1 + risk*3;
     const verdict = r1h>=74?"과열 주의 (추격 금지)":(grp==="C"?"관망 (약세·이탈 경고)":(met>=4&&m15Bull?"1차 분할 진입 검토":"눌림·확인 대기"));
 
-    state.coin = {sym, lastP, pct24, qv24, avg90, vr, vt, ch90, hsLbl, grp, e20, e60, r1h, macd, steps, met, buy1, buy2, tp1, tp2, stop, verdict, dk, hk, m15, m5, m30, h4};
+    state.coin = {sym, lastP, pct24, qv24, avg90, vr, vt, ch90, hsLbl, grp, e20, e60, r1h, macd, steps, met, buy1, buy2, tp1, tp2, stop, verdict, dk, hk, m15, m5, m30, h4, wk, mn};
 
     document.getElementById("asOfText").textContent = `${hk[hk.length-1].d} 기준 · 아이폰 단독 실행`;
     document.getElementById("coinName").textContent = sym.replace("USDT","");
@@ -863,8 +870,8 @@ async function loadCmc(force){
 }
 
 function fmtVol(v){ if(v==null||isNaN(v)) return "-"; if(v>=1e9) return "$"+(v/1e9).toFixed(2)+"B"; if(v>=1e6) return "$"+(v/1e6).toFixed(2)+"M"; if(v>=1e3) return "$"+(v/1e3).toFixed(1)+"K"; return "$"+Number(v).toFixed(2); }
-const IV_LABEL = {"5m":"5분봉","15m":"15분봉","30m":"30분봉","1h":"1시간봉","4h":"4시간봉","1d":"일봉"};
-function chartRaw(){ const c=state.coin; const iv=state.interval; if(iv==="5m") return c.m5; if(iv==="15m") return c.m15; if(iv==="30m") return c.m30; if(iv==="1h") return c.hk; if(iv==="4h") return c.h4; return c.dk; }
+const IV_LABEL = {"5m":"5분봉","15m":"15분봉","30m":"30분봉","1h":"1시간봉","4h":"4시간봉","1d":"일봉","1w":"주봉","1M":"월봉"};
+function chartRaw(){ const c=state.coin; const iv=state.interval; return ({"5m":c.m5,"15m":c.m15,"30m":c.m30,"1h":c.hk,"4h":c.h4,"1d":c.dk,"1w":c.wk,"1M":c.mn}[iv] || c.dk || []); }
 /* 하이킨 아시 변환: 캔들 몸통·꼬리만 HA로 그리고, EMA·RSI·거래량·가격 라벨은 실제 값 사용 */
 function heikinAshi(arr){
   const out = [];
@@ -912,8 +919,9 @@ function drawChart(){
   const bbOn = !!state.bb;
   const vwapOn = !!state.vwap;
   const vwAll = vwapCalc(raw, iv);
-  const vwLbl = iv === "1d" ? "VWAP(20)" : "VWAP";
-  const vwl = document.getElementById("vwapLegendTxt"); if (vwl) vwl.textContent = iv === "1d" ? "VWAP(20)" : "VWAP (당일 UTC)";
+  const vwRoll = (iv === "1d" || iv === "1w" || iv === "1M");
+  const vwLbl = vwRoll ? "VWAP(20)" : "VWAP";
+  const vwl = document.getElementById("vwapLegendTxt"); if (vwl) vwl.textContent = vwRoll ? "VWAP(20)" : "VWAP (당일 UTC)";
   const total = raw.length;
   if (!total) return;
   const cv0 = clampView();
@@ -971,7 +979,7 @@ function drawChart(){
       ctx.stroke(); ctx.restore();
     }
   }
-  ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace"; [0,Math.floor(view.length/2),view.length-1].forEach(i=>ctx.fillText(view[i].d,Math.min(W-pR-46,Math.max(pL,xOf(i)-20)),H-5));
+  ctx.fillStyle="#6e809a";ctx.font="9.5px ui-monospace,monospace"; [...new Set([0,Math.floor(view.length/2),view.length-1])].forEach(i=>ctx.fillText(view[i].d,Math.min(W-pR-46,Math.max(pL,xOf(i)-20)),H-5));
   const vT=8,vB=VH-6,vH=vB-vT;
   const vmax=Math.max(...view.map(b=>b.v),1e-9);
   vtx.fillStyle="#6e809a"; vtx.font="9.5px ui-monospace,monospace";
@@ -1389,7 +1397,7 @@ setInterval(()=>{ if(document.hidden) return; loadMovers(true); }, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && state.movers && Date.now()-state.movers.at.getTime()>=60000) loadMovers(true); });
 document.getElementById("searchForm").onsubmit = e=>{e.preventDefault(); const v=document.getElementById("searchInput").value.trim(); if(v) loadCoin(v);};
 document.getElementById("favBtn").onclick = ()=>{const n=!state.favs[state.code]; state.favs[state.code]=n; lsSet("cfav:"+state.code,n?"1":"0"); renderWatchlist(); renderFavList(); if(state.coin){const fb=document.getElementById("favBtn"); fb.textContent=n?"★ 관심중":"☆ 관심"; fb.className="chip sm "+(n?"active":"");}};
-document.querySelectorAll("#ivStrip button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#ivStrip button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.interval=b.dataset.iv;drawChart();});
+document.querySelectorAll("#ivStrip button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#ivStrip button").forEach(x=>x.classList.remove("active"));b.classList.add("active");if(state.interval!==b.dataset.iv){state.viewCount=60;state.viewOffset=0;}state.interval=b.dataset.iv;drawChart();});
 async function refreshAll(){
   if(refreshing) return;
   refreshing = true;
