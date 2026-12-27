@@ -173,6 +173,36 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
 .fs-chart-wrap canvas{display:block;width:100%}
 #fsTip{position:absolute;top:6px;left:6px;pointer-events:none;background:rgba(12,18,29,.94);border:1px solid rgba(216,169,76,.45);border-radius:8px;padding:5px 8px;font-size:10.5px;line-height:1.45;font-family:var(--mono);color:var(--text);display:none;max-width:min(330px,calc(100% - 12px));z-index:3;white-space:normal;word-break:break-word}
 .fs-legend{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:3px 9px;font-size:10px;color:var(--muted);padding:4px 2px 0;line-height:1.3}
+/* 상단 BTC·ETH 50일선(SMA50) 상태 배지 */
+.sma-row{display:flex;gap:6px}
+.sma-badge{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;text-align:left;font-family:inherit}
+.sma-badge:active{filter:brightness(1.18)}
+.sma-top{font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sma-top .sma-state{font-weight:800;margin-left:3px}
+.sma-sub{font-size:11px;color:var(--muted);white-space:nowrap}
+.sma-badge.strong{border-color:rgba(34,197,94,.55);background:linear-gradient(180deg,rgba(34,197,94,.13),rgba(34,197,94,0) 72%),var(--surface)}
+.sma-badge.strong .sma-state{color:#4ade80}
+.sma-badge.rest{border-color:rgba(56,189,248,.42)}
+.sma-badge.rest .sma-state{color:#7dd3fc}
+.sma-badge.weak{border-color:rgba(244,63,94,.55);background:linear-gradient(180deg,rgba(244,63,94,.13),rgba(244,63,94,0) 72%),var(--surface)}
+.sma-badge.weak .sma-state{color:#fb7185}
+.sma-badge.flat{border-color:rgba(203,213,225,.35)}
+.sma-badge.flat .sma-state{color:#cbd5e1}
+.sma-badge.err{opacity:.6}
+/* 하모닉 XABCD · 업스러스트 토글과 배너 */
+.harm-chip.active{border-color:rgba(245,158,11,.8);background:rgba(245,158,11,.2);color:#fbbf24}
+.ut-chip.active{border-color:rgba(96,165,250,.8);background:rgba(96,165,250,.2);color:#93c5fd}
+.hb-row{display:flex;align-items:stretch;gap:6px;margin-top:8px;min-width:0}
+.hb-banner{flex:1 1 auto;min-width:0;display:flex;align-items:center;padding:6px 8px;border-radius:10px;font-size:11.5px;font-weight:800;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
+.hb-banner.bull{background:linear-gradient(180deg,#fbbf24,#f59e0b);border-color:#f59e0b;color:#1c1204}
+.hb-banner.bear{background:linear-gradient(180deg,#8b5cf6,#7c3aed);border-color:#8b5cf6;color:#ffffff}
+.hb-banner.none{font-weight:600;color:var(--muted);background:var(--surface2)}
+.hb-ut{flex:0 0 auto;display:flex;align-items:center;padding:6px 8px;border-radius:10px;font-size:11px;font-weight:800;white-space:nowrap;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
+.hb-ut.on{border-color:rgba(96,165,250,.75);background:rgba(56,189,248,.2);color:#93c5fd}
+.hb-ut.off{opacity:.55}
+.fs-hb-row{margin-top:4px}
+.fs-hb-row .hb-banner{font-size:11.5px;padding:4px 8px}
+.fs-hb-row .hb-ut{font-size:11px;padding:4px 8px}
 </style>
 </head>
 <body>
@@ -189,6 +219,17 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
     <input id="searchInput" placeholder="코인 심볼 (예: HOME, FRAX, LAYER, BTC)" autocomplete="off">
     <button class="btn" type="submit">조회</button>
   </form>
+
+  <div class="sma-row" id="smaRow">
+    <button class="sma-badge" id="smaBtc" type="button" data-code="BTCUSDT" aria-label="BTC 50일선 상태 — 차트 열기">
+      <span class="sma-top">BTC <b class="sma-state">…</b></span>
+      <span class="sma-sub mono">50일선 -</span>
+    </button>
+    <button class="sma-badge" id="smaEth" type="button" data-code="ETHUSDT" aria-label="ETH 50일선 상태 — 차트 열기">
+      <span class="sma-top">ETH <b class="sma-state">…</b></span>
+      <span class="sma-sub mono">50일선 -</span>
+    </button>
+  </div>
 
   <div class="chip-strip" id="watchStrip"></div>
   <div class="err" id="errBox"></div>
@@ -245,11 +286,17 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
       <button class="chip sm vwap-chip" id="vwapBtn" type="button" aria-pressed="true" title="VWAP (거래량 가중 평균가) 표시 · 장중 UTC 00:00 리셋 / 일·주·월봉 20봉 롤링">VWAP</button>
       <button class="chip sm ema-chip" id="ema9Btn" type="button" aria-pressed="false" title="EMA 9/20선 표시 (실제 종가 기준 · EMA20 점선 강조)">EMA9/20</button>
       <button class="chip sm div-chip" id="divBtn" type="button" aria-pressed="true" title="RSI(14) 상승·하락 다이버전스 표시 (마감 봉 기준)">DIV</button>
+      <button class="chip sm harm-chip" id="xabcdBtn" type="button" aria-pressed="true" title="하모닉 XABCD 패턴(버터플라이·가틀리·뱃·크랩) 오버레이 표시">XABCD</button>
+      <button class="chip sm ut-chip" id="utBtn" type="button" aria-pressed="true" title="와이코프 업스러스트(저항 돌파 실패 봉) 표시">UT</button>
       <span class="row" style="gap:6px;flex:0 0 auto">
         <button class="chip sm zbtn" id="zoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
         <button class="chip sm zbtn" id="zoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
         <button class="chip sm zbtn" id="zoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
       </span>
+    </div>
+    <div class="hb-row" id="harmRow">
+      <div class="hb-banner none" id="harmBanner">하모닉 패턴 분석 중…</div>
+      <div class="hb-ut off" id="utBadge">▼ 업스러스트 0</div>
     </div>
     <div class="chart-wrap" id="chartWrap" style="margin-top:8px">
       <canvas id="candleCanvas" height="260"></canvas>
@@ -264,6 +311,9 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
       <span id="bbLegend"><i class="dot" style="background:#a78bfa"></i>BB 20, 2σ (상/하)</span>
       <span id="ema9Legend" style="display:none"><i class="dot" style="background:#a3e635"></i>EMA9/20 <span id="ema9LegendTxt" class="mono"></span></span>
       <span id="divLegend"><i class="dot" style="background:#34d399"></i>RSI 다이버전스: <span id="divLegendTxt">없음</span></span>
+      <span id="xabcdLegend"><i class="dot" style="background:#f59e0b"></i>
+        <i class="dot" style="background:#a78bfa"></i>하모닉 XABCD</span>
+      <span id="utLegend"><i class="dot" style="background:#60a5fa"></i>업스러스트</span>
       <span><i class="dot" style="background:#d8a94c"></i>90일 전고점</span>
       <span><i class="dot" style="background:#22c55e"></i>1차 매수</span>
       <span><i class="dot" style="background:#f43f5e"></i>손절</span>
@@ -451,11 +501,17 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
       <button class="chip sm vwap-chip" id="fsVwapBtn" type="button" aria-pressed="true" title="VWAP (거래량 가중 평균가) 표시">VWAP</button>
       <button class="chip sm ema-chip" id="fsEma9Btn" type="button" aria-pressed="false" title="EMA 9/20선 표시 (실제 종가 기준)">EMA9/20</button>
       <button class="chip sm div-chip" id="fsDivBtn" type="button" aria-pressed="true" title="RSI(14) 상승·하락 다이버전스 표시">DIV</button>
+      <button class="chip sm harm-chip" id="fsXabcdBtn" type="button" aria-pressed="true" title="하모닉 XABCD 패턴 표시">XABCD</button>
+      <button class="chip sm ut-chip" id="fsUtBtn" type="button" aria-pressed="true" title="와이코프 업스러스트 표시">UT</button>
       <button class="chip sm zbtn" id="fsZoomInBtn" type="button" aria-label="차트 확대" title="확대">＋</button>
       <button class="chip sm zbtn" id="fsZoomOutBtn" type="button" aria-label="차트 축소" title="축소">−</button>
       <button class="chip sm zbtn" id="fsZoomResetBtn" type="button" aria-label="기본 보기로" title="기본 보기">↺</button>
       <span class="fs-zoominfo" id="fsZoomInfo">60봉 보기</span>
     </div>
+  </div>
+  <div class="hb-row fs-hb-row" id="fsHarmRow">
+    <div class="hb-banner none" id="fsHarmBanner">하모닉 패턴 분석 중…</div>
+    <div class="hb-ut off" id="fsUtBadge">▼ 업스러스트 0</div>
   </div>
   <div class="fs-chart-wrap" id="fsChartWrap">
     <canvas id="fsCandleCanvas"></canvas>
@@ -470,6 +526,9 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
     <span id="fsVwapLegend"><i class="dot" style="background:#e879f9"></i>VWAP</span>
     <span id="fsBbLegend"><i class="dot" style="background:#a78bfa"></i>BB</span>
     <span id="fsDivLegend"><i class="dot" style="background:#34d399"></i>DIV <span id="fsDivLegendTxt">없음</span></span>
+    <span id="fsXabcdLegend"><i class="dot" style="background:#f59e0b"></i>
+      <i class="dot" style="background:#a78bfa"></i>XABCD</span>
+    <span id="fsUtLegend"><i class="dot" style="background:#60a5fa"></i>업스러스트</span>
     <span><i class="dot" style="background:#d8a94c"></i>전고</span>
     <span><i class="dot" style="background:#22c55e"></i>1차</span>
     <span><i class="dot" style="background:#f43f5e"></i>손절</span>
@@ -507,6 +566,9 @@ const state = {
   vwap: lsGet("cvwap") !== "0",
   ema9: lsGet("cema9") === "1",
   div: lsGet("cdiv") !== "0",
+  xabcd: lsGet("cxabcd") !== "0",
+  ut: lsGet("cut") !== "0",
+  harmCache: null,
   fsOpen: false,
 };
 function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -628,6 +690,244 @@ function fmtDate(ms, iv){ const d=new Date(ms+9*3600*1000); const p=x=>String(x)
   if (iv==="1M") return `${yy}/${p(d.getUTCMonth()+1)}`;
   if (iv==="1w") return `${yy}/${p(d.getUTCMonth()+1)}/${p(d.getUTCDate())}`;
   return iv==="1d"?`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}`:`${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
+function fmtTag(v){
+  if (v == null || !isFinite(v)) return "-";
+  const a = Math.abs(v);
+  if (a >= 1000) return v.toLocaleString("en-US", {maximumFractionDigits:0});
+  if (a >= 1) return v.toLocaleString("en-US", {maximumFractionDigits:3});
+  if (a >= 0.01) return v.toFixed(5);
+  return v.toFixed(6);
+}
+
+/* ── 상단 BTC · ETH 50일선(SMA50, 완료 일봉) 상태 배지 ── */
+function smaStatusOf(dev){
+  if (dev >= 3) return {k:"강세", cls:"strong"};
+  if (dev <= -10) return {k:"조정 중", cls:"weak"};
+  if (dev <= -3) return {k:"쉬는 중", cls:"rest"};
+  return {k:"횡보", cls:"flat"};
+}
+async function loadSmaBadges(force){
+  const defs = [["smaBtc","BTCUSDT"],["smaEth","ETHUSDT"]];
+  await Promise.all(defs.map(async ([id, sym])=>{
+    const el = document.getElementById(id); if (!el) return;
+    const stEl = el.querySelector(".sma-state"), subEl = el.querySelector(".sma-sub");
+    try{
+      const r24 = await fetch(`${BASE}/api/v3/ticker/24hr?symbol=${sym}`, {cache:"no-store"});
+      if (!r24.ok) throw new Error("ticker " + r24.status);
+      const dk = await getKlines(sym, "1d", 80);
+      const t24 = await r24.json();
+      const closed = dk.filter(x=>!x.open).slice(-50);   /* 완료된 일봉 50개 */
+      if (closed.length < 50) throw new Error("insufficient");
+      const sma = closed.reduce((a,b)=>a+b.c, 0) / closed.length;
+      const last = +t24.lastPrice;
+      if (!(last > 0) || !(sma > 0)) throw new Error("bad price");
+      const dev = (last / sma - 1) * 100;
+      const st = smaStatusOf(dev);
+      el.className = "sma-badge " + st.cls;
+      if (stEl) stEl.textContent = st.k;
+      if (subEl) subEl.textContent = `50일선 ${dev > 0 ? "+" : ""}${dev.toFixed(1)}%`;
+      el.title = `${sym.replace("USDT","")} 현재가 ${fmtP(last)} · 50일선(SMA50, 완료 일봉) ${fmtP(sma)} · 이격 ${(dev>0?"+":"")+dev.toFixed(2)}% — 눌러서 차트 열기`;
+    }catch(e){
+      el.className = "sma-badge err";
+      if (stEl) stEl.textContent = "-";
+      if (subEl) subEl.textContent = "50일선 불러오기 실패";
+    }
+  }));
+}
+
+/* ── 하모닉 XABCD 패턴 · 와이코프 업스러스트 감지 ── */
+/* 각 비율 배열 = [최소, 최대, 이상값] */
+const HARM_PATTERNS = [
+  {key:"butterfly", name:"버터플라이", rB:[0.72,0.86,0.786], rC:[0.382,0.886,0.6], rD:[1.10,1.70,1.27], bc:[1.5,2.8,1.9], abcd:[0.95,1.7,1.27]},
+  {key:"gartley",    name:"가틀리",     rB:[0.52,0.70,0.618], rC:[0.382,0.886,0.6], rD:[0.70,0.86,0.786], bc:[1.0,1.8,1.27], abcd:[0.8,1.25,1.0]},
+  {key:"bat",        name:"뱃",         rB:[0.32,0.55,0.45],  rC:[0.382,0.886,0.6], rD:[0.80,0.94,0.886], bc:[1.5,2.8,1.9], abcd:[0.8,1.35,1.0]},
+  {key:"crab",       name:"크랩",       rB:[0.32,0.68,0.5],   rC:[0.382,0.886,0.6], rD:[1.40,1.90,1.618], bc:[2.1,3.8,2.618], abcd:[1.1,2.0,1.3]},
+];
+function harmonicRatioScore(v, range){
+  const mn = range[0], mx = range[1], ideal = range[2];
+  if (v < mn || v > mx) return 0;
+  const half = Math.max(ideal - mn, mx - ideal, 1e-9);
+  return Math.max(0, 100 - 55 * Math.abs(v - ideal) / half);
+}
+function harmonicScore(pat, rB, rC, rD, bc, abcd){
+  return Math.round(0.30*harmonicRatioScore(rD, pat.rD) + 0.22*harmonicRatioScore(rB, pat.rB) + 0.18*harmonicRatioScore(bc, pat.bc) + 0.15*harmonicRatioScore(abcd, pat.abcd) + 0.15*harmonicRatioScore(rC, pat.rC));
+}
+/* ZigZag 피벗: 좌우 k봉 극값(마지막 구간은 잠정 허용) + ATR 기준 최소 변동폭으로 작은 흔들림 제거 */
+function zigzagPivots(raw){
+  const n = raw.length;
+  if (n < 15) return [];
+  let trSum = 0, trN = 0;
+  for (let i = Math.max(1, n-14); i < n; i++){
+    const b = raw[i], p = raw[i-1];
+    trSum += Math.max(b.h - b.l, Math.abs(b.h - p.c), Math.abs(b.l - p.c)); trN++;
+  }
+  const atr = trN ? trSum / trN : (raw[n-1].h - raw[n-1].l);
+  const refP = raw[n-1].c || raw[n-1].h || 1;
+  const minSwing = Math.max(refP * 0.0035, atr * 1.5);
+  const k = 3;
+  const cands = [];
+  for (let i = 0; i < n; i++){
+    const b = raw[i];
+    let isH = true, isL = true;
+    const l = Math.max(0, i - k), r = Math.min(n - 1, i + k);
+    for (let j = l; j <= r; j++){
+      if (j === i) continue;
+      const o = raw[j];
+      if (o.h > b.h || (o.h === b.h && j < i)) isH = false;
+      if (o.l < b.l || (o.l === b.l && j < i)) isL = false;
+      if (!isH && !isL) break;
+    }
+    if (isH && isL) continue;
+    if (isH) cands.push({i, p:b.h, type:"H", ts:b.ts});
+    else if (isL) cands.push({i, p:b.l, type:"L", ts:b.ts});
+  }
+  const seq = [];
+  for (const c of cands){
+    if (!seq.length){ seq.push(c); continue; }
+    const last = seq[seq.length-1];
+    if (c.type === last.type){
+      if (c.type === "H" ? c.p >= last.p : c.p <= last.p) seq[seq.length-1] = c;
+    } else if (Math.abs(c.p - last.p) >= minSwing){
+      seq.push(c);
+    }
+  }
+  return seq;
+}
+function buildHarmonic(piv, end, bull, pat, score, r, lastClose, spanAll){
+  const X = piv[end-5], A = piv[end-4], B = piv[end-3], C = piv[end-2], D = piv[end-1];
+  const s = bull ? 1 : -1;
+  const XA = r.XA, BC = r.BC;
+  const xdP = q => A.p - s * q * XA;
+  const bcP = q => C.p - s * q * BC;
+  const xdLo = Math.min(xdP(pat.rD[0]), xdP(pat.rD[1])), xdHi = Math.max(xdP(pat.rD[0]), xdP(pat.rD[1]));
+  const bcLo = Math.min(bcP(pat.bc[0]), bcP(pat.bc[1])), bcHi = Math.max(bcP(pat.bc[0]), bcP(pat.bc[1]));
+  let pLo = Math.max(xdLo, bcLo), pHi = Math.min(xdHi, bcHi);
+  if (!(pHi > pLo)) { pLo = xdLo; pHi = xdHi; }
+  pLo = Math.min(pLo, D.p); pHi = Math.max(pHi, D.p);   /* D가 PRZ 안에 있도록 보장 */
+  const zoneW = Math.max(pHi - pLo, D.p * 0.002);
+  const buf = Math.max(zoneW * 0.3, D.p * 0.004);
+  const sl = bull ? pLo - buf : pHi + buf;
+  const ad = Math.abs(A.p - D.p);
+  const tp1 = D.p + s * ad * 0.382, tp2 = D.p + s * ad * 0.618;
+  let przState;
+  if (lastClose >= pLo && lastClose <= pHi) przState = "PRZ 안";
+  else if (bull){
+    if (lastClose > pHi) przState = (lastClose / pHi - 1 <= 0.035) ? "PRZ 접근" : "PRZ 반등";
+    else przState = "PRZ 이탈";
+  } else {
+    if (lastClose < pLo) przState = (pLo / lastClose - 1 <= 0.035) ? "PRZ 접근" : "PRZ 반등";
+    else przState = "PRZ 이탈";
+  }
+  const xaSpan = Math.abs(A.p - X.p);
+  const wave = (xaSpan / spanAll >= 0.45) ? "큰 파동" : "작은 파동";
+  const dt = new Date(D.ts + 9*3600*1000), p2 = x => String(x).padStart(2, "0");
+  const date = `${p2(dt.getUTCMonth()+1)}/${p2(dt.getUTCDate())}`;
+  return {key:pat.key, name:pat.name, bull, score, X, A, B, C, D, pLo, pHi, sl, tp1, tp2, przState, wave, date,
+    ratios:{rB:r.rB, rC:r.rC, rD:r.rD, bcProj:r.bcProj, abcd:r.abcd}};
+}
+/* 최근 X-A-B-C-D 조합 중 피보나치 비율이 유효한 패턴을 찾아 점수화 (0~100점, 확률 아님) */
+function detectHarmonic(raw, iv){
+  const n = raw.length;
+  const piv = zigzagPivots(raw);
+  if (piv.length < 5) return null;
+  const lastClose = raw[n-1].c;
+  const minD = Math.max(0, n - Math.max(18, Math.round(n * 0.35)));
+  let rHi = -Infinity, rLo = Infinity;
+  for (let i = Math.max(0, n - 90); i < n; i++){ if (raw[i].h > rHi) rHi = raw[i].h; if (raw[i].l < rLo) rLo = raw[i].l; }
+  const spanAll = Math.max(rHi - rLo, 1e-9);
+  let best = null;
+  for (let end = piv.length; end >= 5; end--){
+    const X = piv[end-5], A = piv[end-4], B = piv[end-3], C = piv[end-2], D = piv[end-1];
+    if (D.i < minD) break;
+    const bull = X.type === "L" && A.type === "H";
+    const bear = X.type === "H" && A.type === "L";
+    if (!bull && !bear) continue;
+    if (B.type !== X.type || C.type !== A.type || D.type !== X.type) continue;
+    const s = bull ? 1 : -1;
+    const XA = (A.p - X.p) * s, AB = (A.p - B.p) * s, BC = (C.p - B.p) * s, CD = (C.p - D.p) * s;
+    if (!(XA > 0 && AB > 0 && BC > 0 && CD > 0)) continue;
+    const rB = AB / XA, rC = BC / AB, rD = (A.p - D.p) * s / XA, bcProj = CD / BC, abcd = CD / AB;
+    if (bull ? !(C.p < A.p && D.p < B.p) : !(C.p > A.p && D.p > B.p)) continue;
+    if (rB >= 1.2) continue;
+    let patHit = null;
+    for (const pat of HARM_PATTERNS){
+      if (rB < pat.rB[0] || rB > pat.rB[1]) continue;
+      if (rC < pat.rC[0] || rC > pat.rC[1]) continue;
+      if (rD < pat.rD[0] || rD > pat.rD[1]) continue;
+      if (bcProj < pat.bc[0] || bcProj > pat.bc[1]) continue;
+      if (abcd < pat.abcd[0] || abcd > pat.abcd[1]) continue;
+      const sc = harmonicScore(pat, rB, rC, rD, bcProj, abcd);
+      if (!patHit || sc > patHit.score) patHit = {pat, score:sc};
+    }
+    if (!patHit) continue;
+    const cand = buildHarmonic(piv, end, bull, patHit.pat, patHit.score, {XA, AB, BC, CD, rB, rC, rD, bcProj, abcd}, lastClose, spanAll);
+    if (!best) { best = cand; continue; }
+    if (cand.score > best.score + 4 || (Math.abs(cand.score - best.score) <= 4 && cand.D.i > best.D.i)) best = cand;
+  }
+  return best;
+}
+/* 와이코프 업스러스트: 직전 15봉 저항 고가를 장중 돌파했다가 종가가 저항 아래로 밀린 윗꼬리 긴 음봉 */
+function detectUpthrusts(raw){
+  const n = raw.length;
+  let closedN = n;
+  while (closedN > 0 && raw[closedN-1].open) closedN--;
+  if (closedN < 22) return {list:[], total:0};
+  const N = 15, minGap = 4, scanBars = 60;
+  const from = Math.max(N, closedN - scanBars);
+  const all = [];
+  let lastIdx = -999;
+  for (let i = from; i < closedN; i++){
+    const b = raw[i];
+    let res = -Infinity;
+    for (let j = i - N; j < i; j++){ if (raw[j].h > res) res = raw[j].h; }
+    if (!(b.h > res * 1.0005)) continue;
+    if (!(b.c < res)) continue;
+    if (!(b.c < b.o)) continue;
+    const range = b.h - b.l;
+    if (!(range > 0)) continue;
+    const upperWick = b.h - Math.max(b.o, b.c);
+    if (upperWick / range < 0.45) continue;
+    if (i - lastIdx < minGap) continue;
+    all.push({i, p:b.h, res, ts:b.ts});
+    lastIdx = i;
+  }
+  all.forEach((u, k) => { u.n = k + 1; });
+  return {list: all.slice(-6), total: all.length};
+}
+/* 참고용 시나리오 점선 화살표 (확률 % 수치는 표기하지 않음) */
+function paintScenarioArrow(ctx, x0, y0, x1, y1, col, F){
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.8 * Math.min(F, 1.4); ctx.setLineDash([4, 3]);
+  const mx = (x0 + x1) / 2, cy = y0 + (y1 - y0) * 0.15;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, cy, x1, y1); ctx.stroke();
+  ctx.setLineDash([]);
+  const ang = Math.atan2(y1 - cy, x1 - mx), s = 5.5 * F;
+  ctx.beginPath(); ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - s * Math.cos(ang - 0.42), y1 - s * Math.sin(ang - 0.42));
+  ctx.lineTo(x1 - s * Math.cos(ang + 0.42), y1 - s * Math.sin(ang + 0.42));
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function renderHarmBanner(mode, m){
+  const pfx = mode === "fs" ? "fs" : "";
+  const bn = document.getElementById(pfx + "HarmBanner");
+  const ub = document.getElementById(pfx + "UtBadge");
+  if (!bn) return;
+  if (ub) {
+    if (!state.ut) { ub.style.display = "none"; }
+    else {
+      ub.style.display = "";
+      const n = (m && m.ut && m.ut.list) ? m.ut.list.length : 0;
+      ub.className = "hb-ut " + (n > 0 ? "on" : "off");
+      ub.textContent = n > 0 ? "▼ 업스러스트" : "▼ 업스러스트 0";
+    }
+  }
+  if (!state.xabcd) { bn.className = "hb-banner none"; bn.textContent = "하모닉 XABCD 꺼짐"; return; }
+  const h = m ? m.harm : null;
+  if (!h) { bn.className = "hb-banner none"; bn.textContent = "하모닉 패턴 없음"; return; }
+  bn.className = "hb-banner " + (h.bull ? "bull" : "bear");
+  bn.textContent = `${h.bull ? "▲" : "▼"} ${h.name} ${h.date} · ${h.przState} · ${h.wave} · ${h.score}점`;
+}
 
 async function getKlines(sym, iv, lim){
   const r = await fetch(`${BASE}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${lim}`);
@@ -1097,7 +1397,15 @@ function chartContext(){
   }
   const divBull = divVis.some(p=>p.type==="bull"), divBear = divVis.some(p=>p.type==="bear");
   const divTxt = divBull && divBear ? "▲상승 ▼하락" : divBull ? "▲ 상승 다이버전스" : divBear ? "▼ 하락 다이버전스" : "다이버전스 없음";
+  /* 하모닉 XABCD · 업스러스트: 같은 데이터·타임프레임이면 캐시 재사용 (크로스헤어 이동 때 재계산 방지) */
+  const lastBar = raw[total-1];
+  const hcKey = `${state.coin.sym}|${iv}|${total}|${lastBar.ts}|${lastBar.c}`;
+  let hc = state.harmCache;
+  if (!hc || hc.key !== hcKey) {
+    hc = state.harmCache = {key: hcKey, harm: detectHarmonic(raw, iv), ut: detectUpthrusts(raw)};
+  }
   return {iv, raw, total, vc, vo, start, end, view, viewHa, vr, vvw, divVis, divBull, divBear, divTxt, e20, e9,
+    harm: hc.harm, ut: hc.ut,
     v20:e20.slice(start,end), v60:e60.slice(start,end), v9:e9.slice(start,end),
     vbbU:bb.up.slice(start,end), vbbM:bb.mid.slice(start,end), vbbL:bb.lo.slice(start,end)};
 }
@@ -1130,14 +1438,76 @@ function paintChart(m, cfg){
   } else {
     [state.coin.ch90,state.coin.buy1,state.coin.stop].forEach(p=>{ if(p>lo*0.85&&p<hi*1.15){lo=Math.min(lo,p);hi=Math.max(hi,p);} });
   }
+  const harmOn = !!state.xabcd;
+  const hStart = m.start, hEnd = m.end;
+  const harmPat = (harmOn && m.harm) ? m.harm : null;
+  const harmInView = !!(harmPat && harmPat.D.i >= hStart - 2 && harmPat.D.i < hEnd);
+  let hScale = null;
+  if (harmInView) {
+    /* 하모닉 레벨을 가격 범위에 포함하되, 캔들 범위의 일정 배수를 넘는 먼 레벨(특히 TP2)은 제외해 캔들이 찌그러지지 않게 */
+    const cLo = lo, cHi = hi, cSpan = Math.max(cHi - cLo, 1e-9);
+    const inc = (v, mul) => {
+      if (!(v > 0) || !isFinite(v)) return false;
+      if (v < cLo - cSpan*mul || v > cHi + cSpan*mul) return false;
+      lo = Math.min(lo, v); hi = Math.max(hi, v); return true;
+    };
+    hScale = {tp1:false, tp2:false};
+    [harmPat.X.p, harmPat.A.p, harmPat.B.p, harmPat.C.p, harmPat.D.p, harmPat.pLo, harmPat.pHi, harmPat.sl].forEach(v=>inc(v, 1.25));
+    hScale.tp1 = inc(harmPat.tp1, 0.9);
+    hScale.tp2 = inc(harmPat.tp2, 0.9);
+  }
   if (bbOn) [vbbU, vbbL].forEach(arr=>arr.forEach(v=>{ if(v!=null && isFinite(v)){ lo=Math.min(lo,v); hi=Math.max(hi,v); } }));
   if (vwapOn) { const baseR=Math.max(hi-lo,1e-9), capR=baseR*0.3; vvw.forEach(v=>{ if(v==null || !isFinite(v)) return; if(v<lo) lo=Math.max(v, lo-capR); else if(v>hi) hi=Math.min(v, hi+capR); }); }
   const rng=Math.max(hi-lo,1e-9), yOf=v=>pT+(1-(v-lo)/rng)*ch, sx=cw/view.length, xOf=i=>pL+i*sx+sx/2;
+  const tags = [], tagH = 14*F;
+  const pushTag = (y, text, bg, fg) => { if (!isFinite(y) || y < pT - 2 || y > H - pB + 2) return; tags.push({y, text, bg, fg}); };
   const gridFont = `${(9.5*F).toFixed(1)}px ui-monospace,monospace`;
   ctx.strokeStyle="#192232"; ctx.lineWidth=1;
   for(let g=0;g<=4;g++){const gy=pT+ch*g/4; ctx.beginPath();ctx.moveTo(pL,gy);ctx.lineTo(W-pR,gy);ctx.stroke(); ctx.fillStyle="#6e809a";ctx.font=gridFont;ctx.fillText(fmtP(hi-rng*g/4).replace("$",""),W-pR+4,gy+3);}
-  const badgeW=28*F, badgeH=14*F;
-  [[state.coin.ch90,"#d8a94c","전고"],[state.coin.buy1,"#22c55e","1차"],[state.coin.stop,"#f43f5e","손절"]].forEach(([p,col,lbl])=>{const y=yOf(p); if(y<pT||y>H-pB) return; ctx.save();ctx.strokeStyle=col;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pL,y);ctx.lineTo(W-pR,y);ctx.stroke();ctx.restore(); ctx.fillStyle=col;ctx.fillRect(W-pR+2,y-badgeH/2,badgeW,badgeH);ctx.fillStyle="#081018";ctx.font=`bold ${(9*F).toFixed(1)}px sans-serif`;ctx.fillText(lbl,W-pR+5,y+3*F);});
+  const manualStopLbl = harmInView ? "매매손절" : "손절";
+  [[state.coin.ch90,"#d8a94c","전고"],[state.coin.buy1,"#22c55e","1차"],[state.coin.stop,"#f43f5e",manualStopLbl]].forEach(([p,col,lbl])=>{
+    const y=yOf(p); if(y<pT||y>H-pB) return;
+    ctx.save();ctx.strokeStyle=col;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pL,y);ctx.lineTo(W-pR,y);ctx.stroke();ctx.restore();
+    pushTag(y, lbl, col, "#081018");
+  });
+  pushTag(yOf(view[view.length-1].c), fmtTag(view[view.length-1].c), "#38bdf8", "#06131f"); /* 현재가 태그 */
+  if (harmInView) {
+    /* PRZ 빗금 박스 · 손절 실선 · TP1/TP2 점선 (캔들 뒤에 그림) */
+    const hp = harmPat, upH = hp.bull;
+    const zCol = upH ? "#f59e0b" : "#a78bfa";
+    const zFill = upH ? "rgba(245,158,11,.07)" : "rgba(167,139,250,.08)";
+    const zHatch = upH ? "rgba(245,158,11,.42)" : "rgba(167,139,250,.42)";
+    const zEdge = upH ? "rgba(245,158,11,.85)" : "rgba(167,139,250,.85)";
+    const dzx = xOf(hp.D.i - hStart);
+    const zoneL = Math.max(pL, Math.min(W - pR, dzx - sx*1.2)), zoneR = W - pR;
+    const zy1 = yOf(hp.pHi), zy2 = yOf(hp.pLo);
+    const zTop = Math.min(zy1, zy2), zBot = Math.max(zy1, zy2);
+    ctx.save(); ctx.beginPath(); ctx.rect(pL, pT, cw, ch); ctx.clip();
+    const tile = document.createElement("canvas");
+    const ts = Math.max(6, Math.round(7*F));
+    tile.width = ts*dpr; tile.height = ts*dpr;
+    const tctx = tile.getContext("2d"); tctx.scale(dpr, dpr);
+    tctx.strokeStyle = zHatch; tctx.lineWidth = Math.max(1, 1.1*F);
+    for (let off = -ts; off <= ts*2; off += ts) { tctx.beginPath(); tctx.moveTo(off, ts); tctx.lineTo(off + ts, 0); tctx.stroke(); }
+    const hatPat = ctx.createPattern(tile, "repeat");
+    if (hatPat && hatPat.setTransform) { try { hatPat.setTransform(new DOMMatrix([1/dpr, 0, 0, 1/dpr, 0, 0])); } catch(e){} }
+    ctx.fillStyle = zFill; ctx.fillRect(zoneL, zTop, zoneR - zoneL, Math.max(2, zBot - zTop));
+    if (hatPat) { ctx.fillStyle = hatPat; ctx.fillRect(zoneL, zTop, zoneR - zoneL, Math.max(2, zBot - zTop)); }
+    ctx.strokeStyle = zEdge; ctx.lineWidth = 1.2*Math.min(F, 1.3); ctx.setLineDash([]);
+    ctx.strokeRect(zoneL, zTop, zoneR - zoneL, Math.max(2, zBot - zTop));
+    const ySl = yOf(hp.sl);
+    ctx.strokeStyle = "#e5e7eb"; ctx.lineWidth = 1.4*Math.min(F, 1.3); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(pL, ySl); ctx.lineTo(W - pR, ySl); ctx.stroke();
+    if (hScale && hScale.tp1) { const yT1 = yOf(hp.tp1); ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.2*Math.min(F, 1.3); ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(pL, yT1); ctx.lineTo(W - pR, yT1); ctx.stroke(); }
+    if (hScale && hScale.tp2) { const yT2 = yOf(hp.tp2); ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.2*Math.min(F, 1.3); ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(pL, yT2); ctx.lineTo(W - pR, yT2); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.restore();
+    const przMid = (hp.pLo + hp.pHi) / 2;
+    pushTag(yOf(przMid), `PRZ ${fmtTag(przMid)}`, zCol, upH ? "#1c1204" : "#ffffff");
+    pushTag(ySl, `손절 ${fmtTag(hp.sl)}`, "#e5e7eb", "#0b1019");
+    if (hScale && hScale.tp1) pushTag(yOf(hp.tp1), `TP1 ${fmtTag(hp.tp1)}`, "#f59e0b", "#1c1204");
+    if (hScale && hScale.tp2) pushTag(yOf(hp.tp2), `TP2 ${fmtTag(hp.tp2)}`, "#f59e0b", "#1c1204");
+  }
   if (bbOn) {
     const bi=[]; for(let i=0;i<view.length;i++) if(vbbU[i]!=null && vbbL[i]!=null && vbbM[i]!=null) bi.push(i);
     if (bi.length) {
@@ -1188,6 +1558,66 @@ function paintChart(m, cfg){
       ctx.strokeStyle="#e879f9"; ctx.lineWidth=1.7*Math.min(F,1.3); ctx.lineJoin="round"; ctx.setLineDash([]);
       ctx.beginPath(); vi.forEach((i,k)=> k===0 ? ctx.moveTo(xOf(i),yOf(vvw[i])) : ctx.lineTo(xOf(i),yOf(vvw[i])));
       ctx.stroke(); ctx.restore();
+    }
+  }
+  if (harmInView) {
+    /* 하모닉 오버레이(캔들 위): 참고 시나리오 화살표 + X→A→B→C→D 지그재그 · 꼭짓점 */
+    const hp = harmPat, upH = hp.bull;
+    const pCol = upH ? "#f59e0b" : "#a78bfa";
+    const pts = [hp.X, hp.A, hp.B, hp.C, hp.D].map(q=>({x:xOf(q.i - hStart), y:yOf(q.p)}));
+    ctx.save(); ctx.beginPath(); ctx.rect(pL, pT, cw, ch); ctx.clip();
+    /* 참고용 방향선뿐 — 확률 % 수치는 적지 않음 */
+    const aX = Math.max(pL + 6*F, pts[4].x + sx*1.2), eX = W - pR - 4*F;
+    if (eX - aX >= 16*F) {
+      const y0 = yOf(hp.D.p);
+      const yTp1 = Math.max(pT + 8*F, Math.min(H - pB - 8*F, yOf(hp.tp1)));
+      const ySlc = Math.max(pT + 8*F, Math.min(H - pB - 8*F, yOf(hp.sl)));
+      if (upH) {
+        paintScenarioArrow(ctx, aX, y0, eX, Math.min(y0 - 8*F, yTp1), "#22c55e", F);
+        paintScenarioArrow(ctx, aX, y0, aX + (eX - aX)*0.72, Math.max(y0 + 8*F, ySlc), "#38bdf8", F);
+      } else {
+        paintScenarioArrow(ctx, aX, y0, eX, Math.max(y0 + 8*F, yTp1), "#f43f5e", F);
+        paintScenarioArrow(ctx, aX, y0, aX + (eX - aX)*0.72, Math.min(y0 - 8*F, ySlc), "#38bdf8", F);
+      }
+    }
+    ctx.strokeStyle = pCol; ctx.lineWidth = 2*Math.min(F, 1.4); ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.setLineDash([]);
+    ctx.beginPath(); pts.forEach((q,k)=> k===0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)); ctx.stroke();
+    ctx.restore();
+    const vLbl = ["X","A","B","C","D"];
+    ctx.font = `bold ${(11*F).toFixed(1)}px sans-serif`;
+    pts.forEach((q,k)=>{
+      if (q.x < pL - 2 || q.x > W - pR + 2) return;
+      if (q.y < pT - 1 || q.y > H - pB + 1) return;
+      ctx.fillStyle = pCol; ctx.beginPath(); ctx.arc(q.x, q.y, 3.2*F, 0, Math.PI*2); ctx.fill();
+      const highPt = upH ? (k % 2 === 1) : (k % 2 === 0);
+      const ty = Math.max(pT + 10*F, Math.min(H - pB - 3*F, highPt ? q.y - 7*F : q.y + 15*F));
+      ctx.textAlign = "center"; ctx.lineWidth = 3*F; ctx.strokeStyle = "rgba(11,16,25,.88)"; ctx.strokeText(vLbl[k], q.x, ty);
+      ctx.fillStyle = pCol; ctx.fillText(vLbl[k], q.x, ty); ctx.textAlign = "left";
+    });
+  }
+  if (state.ut && m.ut && m.ut.list && m.ut.list.length) {
+    /* 와이코프 업스러스트: 파란 ▼ 화살표 + 업스러스트#N 라벨 (보이는 구간 최근 4개) */
+    const utVis = m.ut.list.filter(u=> u.i >= hStart && u.i < hEnd).slice(-4);
+    if (utVis.length) {
+      ctx.save(); ctx.beginPath(); ctx.rect(pL, pT, cw, ch); ctx.clip();
+      utVis.forEach(u=>{
+        const b = m.raw[u.i]; if (!b) return;
+        const x = xOf(u.i - hStart), yh = yOf(b.h);
+        if (x < pL || x > W - pR) return;
+        const ay = Math.max(pT + 9*F, yh - 4*F);
+        ctx.fillStyle = "#60a5fa"; ctx.strokeStyle = "#0b1019"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, ay); ctx.lineTo(x - 4.2*F, ay - 6*F); ctx.lineTo(x + 4.2*F, ay - 6*F); ctx.closePath(); ctx.fill(); ctx.stroke();
+        const txt = `업스러스트#${u.n}`;
+        ctx.font = `bold ${(9.5*F).toFixed(1)}px sans-serif`;
+        const tw = ctx.measureText(txt).width;
+        const lx = Math.max(pL + 2, Math.min(W - pR - tw - 2, x - tw/2));
+        let ly = ay - 7*F;
+        if (ly < pT + 9*F) ly = ay + 12*F;
+        ly = Math.max(pT + 9*F, Math.min(H - pB - 2*F, ly));
+        ctx.fillStyle = "rgba(11,16,25,.82)"; ctx.fillRect(lx - 2, ly - 9*F, tw + 4, 11*F);
+        ctx.fillStyle = "#60a5fa"; ctx.fillText(txt, lx, ly);
+      });
+      ctx.restore();
     }
   }
   const tickFracs = cfg.xTickFracs || [0, 0.5, 1];
@@ -1241,6 +1671,45 @@ function paintChart(m, cfg){
     });
     rtx.restore();
   }
+  /* 우측 가격축 태그: 서로 겹치지 않게 세로 간격 충돌 방지 */
+  if (tags.length) {
+    tags.sort((a,b)=>a.y - b.y);
+    const tagHt = 14*F, gapT = 1.6*F;
+    const topT = pT + 1*F, botT = H - pB - 1*F;
+    let prevTy = -Infinity;
+    tags.forEach(t=>{
+      let ty = Math.max(topT + tagHt/2, Math.min(botT - tagHt/2, t.y));
+      if (ty < prevTy + tagHt + gapT) ty = prevTy + tagHt + gapT;
+      t.ty = ty; prevTy = ty;
+    });
+    let nextTy = Infinity;
+    for (let k = tags.length - 1; k >= 0; k--) {
+      const t = tags[k];
+      if (t.ty > botT - tagHt/2) t.ty = botT - tagHt/2;
+      if (t.ty > nextTy - tagHt - gapT) t.ty = nextTy - tagHt - gapT;
+      nextTy = t.ty;
+    }
+    const nT = tags.length, spanT = Math.max(0, botT - topT - tagHt);
+    if (nT > 1 && tags[0].ty < topT + tagHt/2 - 0.5) {
+      tags.forEach((t,k)=>{ t.ty = topT + tagHt/2 + spanT*k/(nT-1); });
+    }
+    const baseF = 9*F, maxW = pR - 1;
+    tags.forEach(t=>{
+      ctx.font = `bold ${baseF.toFixed(1)}px ui-monospace,monospace`;
+      let tw = ctx.measureText(t.text).width;
+      if (tw + 6*F > maxW) {
+        const fs2 = baseF * (maxW - 6*F) / tw;
+        ctx.font = `bold ${Math.max(6, fs2).toFixed(1)}px ui-monospace,monospace`;
+        tw = ctx.measureText(t.text).width;
+      }
+      const boxW = Math.min(maxW, tw + 6*F);
+      const x0 = W - pR + 1;
+      ctx.fillStyle = t.bg;
+      ctx.fillRect(x0, t.ty - tagHt/2, boxW, tagHt);
+      ctx.fillStyle = t.fg;
+      ctx.fillText(t.text, x0 + 3*F, t.ty + 3.2*F);
+    });
+  }
   if (cfg.cross) {
     const ci = Math.max(0, Math.min(view.length-1, cfg.cross.idx)), cx = xOf(ci);
     ctx.save(); ctx.strokeStyle="rgba(238,242,247,.55)"; ctx.lineWidth=1; ctx.setLineDash([3,3]);
@@ -1282,6 +1751,7 @@ function drawChart(){
   const cc = document.getElementById("candleCanvas"), vcEl = document.getElementById("volCanvas"), rc = document.getElementById("rsiCanvas");
   const W = cc.parentElement.clientWidth || 340;
   paintChart(m, {cc, vcEl, rc, tip:document.getElementById("chartTip"), W, H:260, VH:64, RH:80, pL:8, pR:70, pT:14, pB:20, F:1, maxBw:8, maxDpr:2, mode:"inline"});
+  renderHarmBanner("inline", m);
   syncFsControls(m);
   if (state.fsOpen) drawFsChart(m);
 }
@@ -1300,6 +1770,7 @@ function drawFsChart(m){
   const cc = document.getElementById("fsCandleCanvas"), vcEl = document.getElementById("fsVolCanvas"), rc = document.getElementById("fsRsiCanvas");
   const cross = (fsCross && fsCross.idx >= 0 && fsCross.idx < m.view.length) ? fsCross : null;
   paintChart(m, {cc, vcEl, rc, tip:null, W, H, VH, RH, pL:FS_PL, pR:FS_PR, pT:16, pB:22, F:1.2, maxBw:14, maxDpr:3, mode:"fs", cross, xTickFracs:[0,0.5,1]});
+  renderHarmBanner("fs", m);
   syncFsControls(m);
   const tip = document.getElementById("fsTip");
   if (cross) {
@@ -1901,6 +2372,7 @@ async function refreshAll(){
       loadWarnings(),
       loadFng(),
       loadCmc(true),
+      loadSmaBadges(true),
       loadCoin(state.code),
       loadMovers(false, true),
       (async ()=>{ await waitIdle(()=>state.haScanning); await loadHaFlip(true); })(),
@@ -1957,6 +2429,19 @@ function applyDivBtn(){
   const lg = document.getElementById("divLegend"); if(lg) lg.style.display = state.div ? "" : "none";
 }
 document.getElementById("divBtn").onclick = ()=>{ state.div = !state.div; lsSet("cdiv", state.div ? "1" : "0"); applyDivBtn(); drawChart(); };
+function applyXabcdBtn(){
+  ["xabcdBtn","fsXabcdBtn"].forEach(id=>{ const b = document.getElementById(id); if(!b) return; b.classList.toggle("active", !!state.xabcd); b.setAttribute("aria-pressed", state.xabcd ? "true" : "false"); });
+  ["xabcdLegend","fsXabcdLegend"].forEach(id=>{ const lg = document.getElementById(id); if(lg) lg.style.display = state.xabcd ? "" : "none"; });
+}
+function applyUtBtn(){
+  ["utBtn","fsUtBtn"].forEach(id=>{ const b = document.getElementById(id); if(!b) return; b.classList.toggle("active", !!state.ut); b.setAttribute("aria-pressed", state.ut ? "true" : "false"); });
+  ["utLegend","fsUtLegend"].forEach(id=>{ const lg = document.getElementById(id); if(lg) lg.style.display = state.ut ? "" : "none"; });
+}
+document.getElementById("xabcdBtn").onclick = ()=>{ state.xabcd = !state.xabcd; lsSet("cxabcd", state.xabcd ? "1" : "0"); applyXabcdBtn(); drawChart(); };
+document.getElementById("utBtn").onclick = ()=>{ state.ut = !state.ut; lsSet("cut", state.ut ? "1" : "0"); applyUtBtn(); drawChart(); };
+document.getElementById("fsXabcdBtn").onclick = ()=>{ const b = document.getElementById("xabcdBtn"); if(b) b.click(); };
+document.getElementById("fsUtBtn").onclick = ()=>{ const b = document.getElementById("utBtn"); if(b) b.click(); };
+document.querySelectorAll(".sma-badge").forEach(b=>{ b.onclick = ()=>{ if (b.dataset.code) openCoinIv(b.dataset.code, "1d"); }; });
 window.addEventListener("resize", drawChart);
 window.addEventListener("orientationchange", ()=>{ setTimeout(()=>{ if(state.fsOpen) drawFsChart(); else drawChart(); }, 250); });
 
@@ -1964,8 +2449,11 @@ applyBbBtn();
 applyVwapBtn();
 applyEma9Btn();
 applyDivBtn();
+applyXabcdBtn();
+applyUtBtn();
 renderWatchlist();
 renderFavList();
+loadSmaBadges();
 loadFng();
 loadCmc();
 loadWarnings();
