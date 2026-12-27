@@ -2603,9 +2603,12 @@ async function runScan(force){
     }
     if (gen !== marketGen) return;
     const hits = [];
-    for (let i=0; i<cands.length; i+=10){
+    const subEl = document.getElementById("scanSub");
+    const step = isBitget() ? 6 : 10;
+    for (let i=0; i<cands.length; i+=step){
       if (gen !== marketGen) return;
-      const batch = cands.slice(i,i+10);
+      if (subEl) subEl.textContent = `${isBitget()?"비트겟 선물":"바이낸스 현물"} 스캔 중… ${Math.min(i+step, cands.length)}/${cands.length}`;
+      const batch = cands.slice(i,i+step);
       const res = await Promise.all(batch.map(async t=>{
         try{
           const prev = await getDaily90(t.symbol, !!force);
@@ -2779,6 +2782,9 @@ function clearMarketCaches(){
   for (const k in lsCache) delete lsCache[k];
   lsReqSeq++;
   state.scanning = false; state.haScanning = false; state.highScanning = false;
+  const sb = document.getElementById("scanBtn"); if (sb){ sb.disabled = false; sb.textContent = "지금 스캔"; }
+  const hb = document.getElementById("highScanBtn"); if (hb){ hb.disabled = false; hb.textContent = "지금 스캔"; }
+  const hf = document.getElementById("haFlipRefresh"); if (hf){ hf.disabled = false; hf.textContent = "새로고침"; }
 }
 async function setMarket(m){
   m = (m === "bitget") ? "bitget" : "binance";
@@ -2820,7 +2826,7 @@ async function setMarket(m){
   loadMovers(false, true);
   loadHaFlip(true);
   runHighScan(false, true);
-  if (hadScan) runScan(true);
+  runScan(true);
   if (m !== "bitget") refreshBgLine();
 }
 
