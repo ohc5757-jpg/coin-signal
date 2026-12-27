@@ -205,6 +205,31 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
 .fs-hb-row{margin-top:4px}
 .fs-hb-row .hb-banner{font-size:11.5px;padding:4px 8px}
 .fs-hb-row .hb-ut{font-size:11px;padding:4px 8px}
+/* 거래소 전환 스위치 (바이낸스 현물 | 비트겟 선물) */
+.mkt-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:13px;border:1px solid var(--line);background:var(--surface)}
+.mkt-btn{height:36px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;font-family:inherit;line-height:1}
+.mkt-btn:active{filter:brightness(1.15)}
+.mkt-btn[data-market="binance"].active{background:var(--gold-dim);border-color:rgba(216,169,76,.62);color:var(--gold);font-weight:800}
+.mkt-btn[data-market="bitget"].active{background:rgba(94,234,212,.13);border-color:rgba(94,234,212,.55);color:#5eead4;font-weight:800}
+/* 비트겟 선물 정보(펀딩비 · OI · 거래소 링크) */
+.bg-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px;font-size:11.5px;color:var(--muted);line-height:1.4}
+.bg-line .bg-lbl{font-weight:700;color:var(--muted);white-space:nowrap}
+.fund-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid var(--line);background:var(--surface2);color:#cbd5e1;white-space:nowrap;font-family:var(--mono)}
+.fund-pill small{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:10px;font-weight:800}
+.fund-pill.f-hot{border-color:rgba(244,63,94,.6);background:var(--red-dim);color:#fb7185}
+.fund-pill.f-warm{border-color:rgba(245,158,11,.55);background:var(--amber-dim);color:#fbbf24}
+.fund-pill.f-rev{border-color:rgba(56,189,248,.6);background:var(--blue-dim);color:#7dd3fc}
+.fund-pill.f-norm{border-color:var(--line);background:var(--surface2);color:#cbd5e1}
+.fund-pill.f-off{opacity:.6}
+.venue-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.venue-link{display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:#cbd5e1;font-size:11px;font-weight:700;text-decoration:none;white-space:nowrap}
+.venue-link:active{filter:brightness(1.2)}
+.venue-link.bn{border-color:rgba(216,169,76,.5);color:var(--gold)}
+.venue-link.bg{border-color:rgba(94,234,212,.5);color:#5eead4}
+.venue-link.dim{opacity:.45;pointer-events:none}
+.venue-link.cur{box-shadow:0 0 0 1px rgba(238,242,247,.25) inset}
+.chart-venue-meta{margin-top:5px;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.err.info{background:var(--amber-dim);border-color:rgba(245,158,11,.45);color:#fbbf24}
 </style>
 </head>
 <body>
@@ -215,6 +240,11 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
       <div class="sub" id="asOfText">바이낸스 USDT 현물 · 아이폰 단독 실행</div>
     </div>
     <button class="btn btn-gold" id="refreshBtn" type="button">새로고침</button>
+  </div>
+
+  <div class="mkt-switch" id="mktSwitch" role="tablist" aria-label="거래소 선택">
+    <button class="mkt-btn active" type="button" role="tab" data-market="binance" id="mkBinance" aria-selected="true">바이낸스 현물</button>
+    <button class="mkt-btn" type="button" role="tab" data-market="bitget" id="mkBitget" aria-selected="false">비트겟 선물</button>
   </div>
 
   <form class="search-bar" id="searchForm">
@@ -257,6 +287,11 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
         <div class="mono" style="font-size:13px;font-weight:700" id="coinQv">-</div>
       </div>
     </div>
+    <div class="bg-line" id="coinBgLine"></div>
+    <div class="venue-links" id="venueLinks">
+      <a class="venue-link bn" id="binanceLink" href="#" target="_blank" rel="noopener">바이낸스 현물 ↗</a>
+      <a class="venue-link bg" id="bitgetLink" href="#" target="_blank" rel="noopener">비트겟 선물 ↗</a>
+    </div>
     <div class="stats-4">
       <div class="stat"><div class="k">90일 대비</div><div class="v" id="coinVr">-</div></div>
       <div class="stat"><div class="k">6h vs 18h</div><div class="v" id="coinVt">-</div></div>
@@ -282,6 +317,7 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
         <button class="chip sm" data-iv="1M" type="button">월봉</button>
       </div>
     </div>
+    <div class="chart-venue-meta" id="chartVenueMeta"></div>
     <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px;flex-wrap:wrap" id="zoomStrip">
       <span class="sub" id="zoomInfo" style="margin-right:auto">60봉 보기</span>
       <button class="chip sm bb-chip" id="bbBtn" type="button" aria-pressed="true" title="볼린저 밴드 (20, 2σ) 표시">BB</button>
@@ -470,7 +506,7 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
   </div>
 
   <div class="disclaimer">
-    ※ 바이낸스 공개 시세·Alternative.me 기반 참고용 도구입니다.<br>투자 권유나 수익 보장이 아닙니다.
+    ※ <span id="discVenue">바이낸스 현물</span> 공개 API·Alternative.me 기반 참고용 도구입니다.<br>투자 권유나 수익 보장이 아닙니다.
   </div>
 </div>
 
@@ -540,8 +576,14 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
 
 <script>
 const BASE = "https://data-api.binance.vision";
+const BITGET = "https://api.bitget.com/api/v2/mix/market";
+const BG_PRODUCT = "USDT-FUTURES";
+/* 타임프레임 → 비트겟 선물 캔들 granularity (UTC 기준 일·주·월: 1Dutc/1Wutc/1Mutc) */
+const BG_GRAN = {"5m":"5m","15m":"15m","30m":"30m","1h":"1H","4h":"4H","1d":"1Dutc","1w":"1Wutc","1M":"1Mutc"};
+const BG_IV_MS = {"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000,"1d":86400000,"1w":604800000};
 const STABLES = new Set(["USDCUSDT","FDUSDUSDT","TUSDUSDT","BUSDUSDT","DAIUSDT","USDPUSDT","EURUSDT","USTCUSDT","USDEUSDT","XUSDUSDT","USD1USDT","BFUSDUSDT","USDSUSDT","RLUSDUSDT","PAXGUSDT","WBTCUSDT","WBETHUSDT","BNSOLUSDT","STETHUSDT","TRYUSDT","BRLUSDT","UAHUSDT","PLNUSDT","RONUSDT","ARSUSDT","IDRTUSDT","ZARUSDT","MXNUSDT","CZKUSDT","JPYUSDT","GBPUSDT","AUDUSDT","RUBUSDT","USDFUSDT","PYUSDUSDT","UUSDT","RWUSDUSDT"]);
 const state = {
+  market: loadMarket(),
   coins: ["HOMEUSDT","FRAXUSDT","GALAUSDT","LAYERUSDT","NOTUSDT","ARPAUSDT","BTCUSDT","ETHUSDT","DIAUSDT","ZILUSDT","ALLOUSDT","RVNUSDT"],
   code: "HOMEUSDT",
   interval: "1h",
@@ -572,7 +614,12 @@ const state = {
   ut: lsGet("cut") !== "0",
   harmCache: null,
   fsOpen: false,
+  bgTickers: null,
+  bgTickerErr: false,
+  coinFunding: null,
 };
+function loadMarket(){ return lsGet("cmarket") === "bitget" ? "bitget" : "binance"; }
+function isBitget(){ return state.market === "bitget"; }
 function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const WARN_ICON = {danger:"🚨", warn:"⚠️", info:"ℹ️"};
 function warnOf(code){ const it = state.warnings && state.warnings.items; const w = it && it[code]; if(!w || !w.level) return null; const lv = (w.level==="danger"||w.level==="warn"||w.level==="info") ? w.level : "info"; return {level:lv, badge:w.badge||"주의", text:w.text||""}; }
@@ -605,7 +652,8 @@ function lsSet(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
 function loadFavs(){ const o={}; try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k&&k.startsWith("cfav:")) o[k.slice(5)]=localStorage.getItem(k)==="1";}}catch(e){} return o; }
 function fmtP(v){ if(v==null||isNaN(v)) return "-"; if(Math.abs(v)>=100) return "$"+v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); if(Math.abs(v)>=1) return "$"+v.toFixed(4); if(Math.abs(v)>=0.01) return "$"+v.toFixed(5); return "$"+v.toFixed(6); }
 function fmtPct(v){ return (v>0?"+":"")+Number(v).toFixed(2)+"%"; }
-function showErr(m){ const e=document.getElementById("errBox"); e.textContent=m||""; e.style.display=m?"block":"none"; }
+function showErr(m){ const e=document.getElementById("errBox"); e.className="err"; e.textContent=m||""; e.style.display=m?"block":"none"; }
+function showNotice(m){ const e=document.getElementById("errBox"); if(!e) return; e.className = m ? "err info" : "err"; e.textContent=m||""; e.style.display=m?"block":"none"; }
 function ema(vals,n){ if(!vals||!vals.length) return []; const k=2/(n+1),out=[vals[0]]; for(let i=1;i<vals.length;i++) out.push(vals[i]*k+out[i-1]*(1-k)); return out; }
 /* 볼린저 밴드: 실제 종가 기준, 기간 20, 모표준편차 × 2 (하이킨 아시 아님) */
 function bollinger(cs, n=20, k=2){
@@ -701,6 +749,241 @@ function fmtTag(v){
   return v.toLocaleString("en-US", {maximumSignificantDigits:3});
 }
 
+/* ── 거래소(시장) 전환 공통: 바이낸스 USDT 현물 | 비트겟 USDT 선물 ── */
+let marketGen = 0;
+let bgActive = 0, bgLastStart = 0;
+const BG_MAX_CONC = 4, BG_MIN_GAP_MS = 55;
+const bgQueue = [];
+function bgPump(){
+  if (bgActive >= BG_MAX_CONC || !bgQueue.length) return;
+  const wait = bgLastStart + BG_MIN_GAP_MS - Date.now();
+  if (wait > 0){ setTimeout(bgPump, wait); return; }
+  const job = bgQueue.shift();
+  bgActive++; bgLastStart = Date.now();
+  Promise.resolve().then(job.fn).then(job.res, job.rej).finally(()=>{ bgActive--; bgPump(); });
+  bgPump();
+}
+function bgSchedule(fn){ return new Promise((res, rej)=>{ bgQueue.push({fn, res, rej}); bgPump(); }); }
+/* 비트겟 공개 API 요청: 동시 4개 · 55ms 간격 제한(429 보호) + 429/5xx 재시도 */
+function bgFetch(url, tries){
+  const maxTry = tries || 3;
+  return bgSchedule(async ()=>{
+    let lastErr = null;
+    for (let k = 0; k < maxTry; k++){
+      try{
+        const r = await fetch(url, {cache:"no-store"});
+        if (r.status === 429 || r.status === 503 || r.status === 502){
+          lastErr = new Error("HTTP " + r.status);
+          await new Promise(res=>setTimeout(res, 600*(k+1)));
+          continue;
+        }
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json();
+        if (j && j.code !== undefined && j.code !== "00000"){
+          const e = new Error(j.msg || ("Bitget " + j.code)); e.bgCode = j.code; throw e;
+        }
+        return j;
+      }catch(e){
+        lastErr = e;
+        if (e && e.bgCode) throw e;
+        if (k < maxTry - 1){ await new Promise(res=>setTimeout(res, 450*(k+1))); continue; }
+        throw e;
+      }
+    }
+    throw lastErr || new Error("Bitget 요청 실패");
+  });
+}
+function bgBarMs(iv, ts){
+  if (iv === "1M"){ const d = new Date(ts); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+1, 1) - ts; }
+  return BG_IV_MS[iv] || 3600000;
+}
+function bgBarOpen(ts, iv){ return ts + bgBarMs(iv, ts) > Date.now(); }
+function bgMapRow(k, iv, forceClosed){
+  const ts = +k[0];
+  return {ts, open: forceClosed ? false : bgBarOpen(ts, iv), d: fmtDate(ts, iv), o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[6], bv:+k[5]};
+}
+/* 비트겟 선물 캔들: [ts, o, h, l, c, baseVol, quoteVol] — 응답은 과거→최신이지만 ts 기준 오름차순으로 정규화 */
+async function bgKlines(sym, iv, lim, closedOnly){
+  const g = BG_GRAN[iv] || "1H";
+  const ep = closedOnly ? "history-candles" : "candles";
+  const l = Math.max(2, Math.min(1000, Math.round(lim||100)));
+  const j = await bgFetch(`${BITGET}/${ep}?symbol=${encodeURIComponent(sym)}&productType=${BG_PRODUCT}&granularity=${g}&limit=${l}`);
+  const raw = Array.isArray(j.data) ? j.data : [];
+  if (!raw.length) return [];
+  const out = raw.map(k=>bgMapRow(k, iv, closedOnly));
+  out.sort((a,b)=>a.ts-b.ts);
+  return out;
+}
+/* 비트겟 전체 선물 티커 1회 조회(30초 캐시) → 심볼 맵 (펀딩비·미결제약정 포함) */
+let bgTickersPromise = null;
+const BG_TICKER_TTL_MS = 30*1000;
+function normBgTicker(x){
+  const last = +x.lastPr, funding = parseFloat(x.fundingRate), oi = parseFloat(x.holdingAmount);
+  return {symbol: x.symbol, name: String(x.symbol).replace(/USDT$/,""), last,
+    pct: (+x.change24h)*100, qv: +(x.quoteVolume || x.usdtVolume || 0),
+    funding: isFinite(funding) ? funding : null,
+    oi: (isFinite(oi) && oi > 0) ? oi : null,
+    mark: +x.markPrice || last, ts: +x.ts || 0};
+}
+async function getBitgetTickers(force){
+  if (bgTickersPromise) return bgTickersPromise;
+  const c = state.bgTickers;
+  if (!force && c && Date.now() - c.at < BG_TICKER_TTL_MS) return c.data;
+  const p = bgFetch(`${BITGET}/tickers?productType=${BG_PRODUCT}`)
+    .then(j=>{
+      const arr = Array.isArray(j.data) ? j.data : [];
+      const map = {};
+      arr.forEach(x=>{ const t = normBgTicker(x); if (t.symbol) map[t.symbol] = t; });
+      if (!Object.keys(map).length) throw new Error("bitget ticker empty");
+      state.bgTickers = {at:Date.now(), data:map};
+      state.bgTickerErr = false;
+      return map;
+    })
+    .catch(e=>{ state.bgTickerErr = true; throw e; })
+    .finally(()=>{ if (bgTickersPromise === p) bgTickersPromise = null; });
+  bgTickersPromise = p;
+  return p;
+}
+async function getBitgetTickersSafe(force){
+  try{ return await getBitgetTickers(force); }
+  catch(e){ return state.bgTickers ? state.bgTickers.data : null; }
+}
+/* 현재 시장 기준 티커 배열(정규화: symbol·last·pct(%)·qv(USDT)) */
+async function getMarketTickers(force){
+  if (isBitget()){
+    const map = await getBitgetTickers(force);
+    return Object.values(map);
+  }
+  const ticks = await getTickers24h(force);
+  return ticks.map(t=>({symbol:t.symbol, last:+t.lastPrice, pct:+t.priceChangePercent, qv:+t.quoteVolume}));
+}
+/* 완료 일봉만: 바이낸스=klines 필터, 비트겟=history-candles(완료 봉만 반환 · 1Dutc 최대 90개) */
+async function getClosedDaily(sym, lim){
+  const n = Math.max(2, Math.min(90, Math.round(lim||90)));
+  if (isBitget()) return bgKlines(sym, "1d", n, true);
+  const dk = await getKlines(sym, "1d", n + 5);
+  return dk.filter(x=>!x.open).slice(-n);
+}
+async function fetchBgFunding(sym){
+  try{
+    const j = await bgFetch(`${BITGET}/current-fund-rate?symbol=${encodeURIComponent(sym)}&productType=${BG_PRODUCT}`);
+    const d = j && Array.isArray(j.data) ? j.data[0] : null;
+    if (!d) return null;
+    const r = parseFloat(d.fundingRate);
+    if (!isFinite(r)) return null;
+    return {rate: r, intervalH: parseFloat(d.fundingRateInterval) || null, nextUpdate: +d.nextUpdate || null};
+  }catch(e){ return null; }
+}
+/* 펀딩비 표기: 소수 비율(0.000023) → % 4자리(+0.0023%) · 역펀딩/과열 색상 구분 */
+function fmtFunding(r){
+  if (r == null || !isFinite(r)) return "-";
+  const p = r * 100;
+  return (p >= 0 ? "+" : "") + p.toFixed(4) + "%";
+}
+function fundingTone(r){
+  if (r == null || !isFinite(r)) return {cls:"f-off", tag:"", title:"펀딩비 정보 없음"};
+  const p = r * 100;
+  if (p >= 0.1) return {cls:"f-hot", tag:"과열", title:"펀딩비가 높아 롱 과열·되돌림 주의"};
+  if (p >= 0.03) return {cls:"f-warm", tag:"높음", title:"펀딩비가 다소 높은 편"};
+  if (p <= -0.05) return {cls:"f-rev", tag:"역펀딩", title:"역펀딩 — 숏이 롱에게 지불, 숏 스퀴즈 가능성"};
+  if (p <= -0.01) return {cls:"f-rev", tag:"역펀딩", title:"역펀딩 — 숏이 롱에게 지불"};
+  return {cls:"f-norm", tag:"", title:"일반 범위 펀딩비"};
+}
+function fmtOiBase(v){
+  if (!(v > 0)) return "-";
+  if (v >= 1e12) return (v/1e12).toFixed(2) + "T";
+  if (v >= 1e9) return (v/1e9).toFixed(2) + "B";
+  if (v >= 1e6) return (v/1e6).toFixed(2) + "M";
+  if (v >= 1e3) return (v/1e3).toFixed(1) + "K";
+  return v.toLocaleString("en-US", {maximumFractionDigits: 2});
+}
+/* 종목 카드 거래소 정보: 비트겟 선물 상장·펀딩비·OI 병기(바이낸스 모드에서도 한 줄) + 거래소 링크 */
+function updateCoinInfo(bgMap){
+  const line = document.getElementById("coinBgLine"); if (!line) return;
+  const sym = state.code, bgMode = isBitget();
+  const t = bgMap ? bgMap[sym] : null;
+  const fr = (state.coinFunding && state.coinFunding.sym === sym) ? state.coinFunding : null;
+  const rate = (bgMode && fr && fr.rate != null) ? fr.rate : (t ? t.funding : null);
+  const ft = fundingTone(rate);
+  const fundLabel = bgMode ? "펀딩비" : "펀딩";
+  const fundPill = `<span class="fund-pill ${ft.cls}" title="${escHtml(ft.title)}">${fundLabel} ${fmtFunding(rate)}${ft.tag ? ` <small>${ft.tag}</small>` : ""}</span>`;
+  let html = "";
+  if (bgMode){
+    if (t){
+      const oiTxt = t.oi ? `OI ${fmtOiBase(t.oi)} ${escHtml(t.name)} · ≈${fmtUsdBig(t.oi * t.last)}` : "OI -";
+      html = `<span class="bg-lbl">비트겟 선물</span>${fundPill}<span class="fund-pill f-norm" title="미결제약정(OI) = 보유 수량(베이스 코인) × 현재가 달러 환산 추정">${oiTxt}</span>`;
+    } else if (!bgMap && !state.bgTickerErr){
+      html = `<span class="bg-lbl">비트겟 선물</span><span class="fund-pill f-off">확인 중…</span>`;
+    } else if (state.bgTickerErr || !bgMap){
+      html = `<span class="bg-lbl">비트겟 선물</span><span class="fund-pill f-off">선물 정보 확인 불가</span>`;
+    } else {
+      html = `<span class="bg-lbl">비트겟 선물</span><span class="fund-pill f-off">미상장</span>`;
+    }
+  } else {
+    if (!bgMap){
+      html = `<span class="bg-lbl">비트겟 선물:</span> <span class="fund-pill f-off">${state.bgTickerErr ? "확인 불가" : "확인 중…"}</span>`;
+    } else if (!t){
+      html = `<span class="bg-lbl">비트겟 선물:</span> <span class="fund-pill f-off">미상장</span>`;
+    } else {
+      html = `<span class="bg-lbl">비트겟 선물:</span> 상장 · ${fundPill}`;
+    }
+  }
+  line.innerHTML = html;
+  const base = sym.replace(/USDT$/, "");
+  const bn = document.getElementById("binanceLink"), bg = document.getElementById("bitgetLink");
+  if (bn){ bn.href = `https://www.binance.com/en/trade/${encodeURIComponent(base)}_USDT?type=spot`; bn.classList.toggle("cur", !bgMode); }
+  if (bg){
+    const listed = !!t;
+    bg.href = `https://www.bitget.com/futures/usdt/${encodeURIComponent(sym)}`;
+    bg.classList.toggle("cur", bgMode);
+    bg.classList.toggle("dim", !listed);
+    bg.textContent = listed ? "비트겟 선물 ↗" : "비트겟 선물 미상장";
+  }
+}
+function updateChartVenueMeta(){
+  const el = document.getElementById("chartVenueMeta"); if (!el) return;
+  if (isBitget()){
+    const bgMap = state.bgTickers ? state.bgTickers.data : null;
+    const t = bgMap ? bgMap[state.code] : null;
+    if (!t){ el.innerHTML = `<span>비트겟 USDT 선물 기준</span>`; return; }
+    const fr = (state.coinFunding && state.coinFunding.sym === state.code) ? state.coinFunding : null;
+    const rate = (fr && fr.rate != null) ? fr.rate : t.funding;
+    const ft = fundingTone(rate);
+    const oiTxt = t.oi ? `OI ${fmtOiBase(t.oi)} ${escHtml(t.name)} (≈${fmtUsdBig(t.oi * t.last)})` : "";
+    const intv = fr && fr.intervalH ? ` · ${fr.intervalH}h 간격` : "";
+    const nxt = fr && fr.nextUpdate ? ` · 다음 ${fmtKstHM(fr.nextUpdate)} KST` : "";
+    el.innerHTML = `<span>비트겟 USDT 선물 USDT-M</span><span class="fund-pill ${ft.cls}" title="${escHtml(ft.title)}">펀딩비 ${fmtFunding(rate)}${ft.tag ? ` <small>${ft.tag}</small>` : ""}${intv}${nxt}</span>${oiTxt ? `<span class="mono">${oiTxt}</span>` : ""}`;
+  } else {
+    el.innerHTML = `<span>바이낸스 USDT 현물 기준</span>`;
+  }
+}
+async function refreshBgLine(){
+  const gen = marketGen;
+  const map = await getBitgetTickersSafe(false);
+  if (gen !== marketGen) return;
+  updateCoinInfo(map);
+  updateChartVenueMeta();
+  if (isBitget()) renderFavList();
+}
+function applyMarketUI(){
+  const bg = isBitget();
+  document.querySelectorAll("#mktSwitch button").forEach(b=>{
+    const on = b.dataset.market === state.market;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  const disc = document.getElementById("discVenue"); if (disc) disc.textContent = bg ? "비트겟 USDT 선물" : "바이낸스 현물";
+  const asOf = document.getElementById("asOfText"); if (asOf && !state.coin) asOf.textContent = bg ? "비트겟 USDT 선물 · 아이폰 단독 실행" : "바이낸스 USDT 현물 · 아이폰 단독 실행";
+  const mv = document.getElementById("moverSub"); if (mv) mv.textContent = bg ? "비트겟 USDT 선물 · 24h · 거래대금 $2M+" : "바이낸스 USDT 현물 · 24h · 거래대금 $2M+";
+  const sc = document.getElementById("scanSub"); if (sc && !state.scan) sc.textContent = bg ? "비트겟 USDT 선물 자동 스캔" : "바이낸스 전체 USDT 현물 자동 스캔";
+  if (!state.scan){ const sl = document.getElementById("scanList"); if (sl) sl.innerHTML = `<div class="sub" style="padding:8px 2px">‘지금 스캔’을 눌러 거래량 3배+ 종목을 확인하세요.</div>`; }
+  if (!state.movers){ const ml = document.getElementById("moverList"); if (ml) ml.innerHTML = `<div class="sub" style="padding:8px 2px">불러오는 중…</div>`; }
+  if (!state.high){ const hl = document.getElementById("highList"); if (hl) hl.innerHTML = `<div class="sub" style="padding:8px 2px">스캔 준비 중…</div>`; const hc = document.getElementById("highCounts"); if (hc) hc.textContent = "-"; }
+  if (!state.haFlip){ const u = document.getElementById("haUpList"), d = document.getElementById("haDnList"); if (u) u.innerHTML = `<div class="sub" style="padding:8px 2px">불러오는 중…</div>`; if (d) d.innerHTML = `<div class="sub" style="padding:8px 2px">불러오는 중…</div>`; }
+  updateCoinInfo(state.bgTickers ? state.bgTickers.data : null);
+  updateChartVenueMeta();
+}
+
 /* ── 상단 BTC · ETH 50일선(SMA50, 완료 일봉) 상태 배지 ── */
 function smaStatusOf(dev){
   if (dev >= 3) return {k:"강세", cls:"strong"};
@@ -709,27 +992,40 @@ function smaStatusOf(dev){
   return {k:"횡보", cls:"flat"};
 }
 async function loadSmaBadges(force){
+  const gen = marketGen, bgMode = isBitget();
   const defs = [["smaBtc","BTCUSDT"],["smaEth","ETHUSDT"]];
   await Promise.all(defs.map(async ([id, sym])=>{
     const el = document.getElementById(id); if (!el) return;
     const stEl = el.querySelector(".sma-state"), subEl = el.querySelector(".sma-sub");
     try{
-      const r24 = await fetch(`${BASE}/api/v3/ticker/24hr?symbol=${sym}`, {cache:"no-store"});
-      if (!r24.ok) throw new Error("ticker " + r24.status);
-      const dk = await getKlines(sym, "1d", 80);
-      const t24 = await r24.json();
-      const closed = dk.filter(x=>!x.open).slice(-50);   /* 완료된 일봉 50개 */
+      let last, closed;
+      if (bgMode){
+        /* 비트겟 선물 모드: 비트겟 선물 일봉(1Dutc, 완료 봉) 50개와 비트겟 선물 현재가 기준 */
+        const map = await getBitgetTickers(!!force);
+        if (gen !== marketGen) return;
+        const t = map[sym]; if (!t || !(t.last > 0)) throw new Error("bitget ticker missing");
+        last = t.last;
+        closed = (await getClosedDaily(sym, 50)).slice(-50);
+      } else {
+        const r24 = await fetch(`${BASE}/api/v3/ticker/24hr?symbol=${sym}`, {cache:"no-store"});
+        if (!r24.ok) throw new Error("ticker " + r24.status);
+        const dk = await getKlines(sym, "1d", 80);
+        const t24 = await r24.json();
+        closed = dk.filter(x=>!x.open).slice(-50);   /* 완료된 일봉 50개 */
+        last = +t24.lastPrice;
+      }
+      if (gen !== marketGen) return;
       if (closed.length < 50) throw new Error("insufficient");
       const sma = closed.reduce((a,b)=>a+b.c, 0) / closed.length;
-      const last = +t24.lastPrice;
       if (!(last > 0) || !(sma > 0)) throw new Error("bad price");
       const dev = (last / sma - 1) * 100;
       const st = smaStatusOf(dev);
       el.className = "sma-badge " + st.cls;
       if (stEl) stEl.textContent = st.k;
       if (subEl) subEl.textContent = `50일선 ${dev > 0 ? "+" : ""}${dev.toFixed(1)}%`;
-      el.title = `${sym.replace("USDT","")} 현재가 ${fmtP(last)} · 50일선(SMA50, 완료 일봉) ${fmtP(sma)} · 이격 ${(dev>0?"+":"")+dev.toFixed(2)}% — 눌러서 차트 열기`;
+      el.title = `${sym.replace("USDT","")}${bgMode?" 선물":""} 현재가 ${fmtP(last)} · 50일선(SMA50, 완료 일봉) ${fmtP(sma)} · 이격 ${(dev>0?"+":"")+dev.toFixed(2)}%${bgMode?" · 비트겟 선물 일봉 기준":""} — 눌러서 차트 열기`;
     }catch(e){
+      if (gen !== marketGen) return;
       el.className = "sma-badge err";
       if (stEl) stEl.textContent = "-";
       if (subEl) subEl.textContent = "50일선 불러오기 실패";
@@ -935,6 +1231,7 @@ function renderHarmBanner(mode, m){
 }
 
 async function getKlines(sym, iv, lim){
+  if (isBitget()) return bgKlines(sym, iv, lim, false);
   const r = await fetch(`${BASE}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${lim}`);
   if (!r.ok) throw new Error("시세 조회 실패 ("+r.status+")");
   const raw = await r.json(), now = Date.now();
@@ -951,6 +1248,7 @@ function renderFavList(){
   const el = document.getElementById("favList"), cnt = document.getElementById("favCount");
   if(!el) return;
   const codes = Object.keys(state.favs).filter(c => state.favs[c]);
+  const bgMap = isBitget() && state.bgTickers ? state.bgTickers.data : null;
   if(cnt) cnt.textContent = `${codes.length}종목`;
   if(!codes.length){
     el.innerHTML = `<div class="fav-empty">아직 등록된 관심종목이 없어요.<br>상단의 <b>☆ 관심</b> 버튼을 눌러 추가해 보세요.</div>`;
@@ -958,8 +1256,9 @@ function renderFavList(){
   }
   el.innerHTML = codes.map(c => {
     const nm = escHtml(c.replace("USDT",""));
+    const unlisted = bgMap && !bgMap[c];
     return `<div class="fav-item ${c===state.code?'active':''}" data-code="${escHtml(c)}">
-      <div class="fav-name"><span class="fav-star">★</span><span>${nm}</span><span class="fav-code mono">${escHtml(c)}</span>${wbadgeHtml(warnOf(c))}</div>
+      <div class="fav-name"><span class="fav-star">★</span><span>${nm}</span><span class="fav-code mono">${escHtml(c)}</span>${wbadgeHtml(warnOf(c))}${unlisted?`<span class="badge" style="padding:1px 6px;font-size:10px;opacity:.8">비트겟 미상장</span>`:""}</div>
       <button class="fav-del" type="button" data-del="${escHtml(c)}" aria-label="${nm} 관심 해제" title="관심 해제">×</button>
     </div>`;
   }).join("");
@@ -1008,9 +1307,20 @@ async function loadFng(){
   }catch(e){}
 }
 
+let coinLoadSeq = 0;
 async function loadCoin(sym){
   showErr("");
   sym = sym.toUpperCase().trim(); if(!sym.endsWith("USDT")) sym += "USDT";
+  const gen = marketGen, seq = ++coinLoadSeq, bgMode = isBitget();
+  let bgMap = null;
+  if (bgMode){
+    try{ bgMap = await getBitgetTickers(false); }catch(e){ bgMap = null; }
+    if (seq !== coinLoadSeq || gen !== marketGen) return;
+    if (bgMap && !bgMap[sym]){
+      showNotice(`${sym.replace(/USDT$/,"")}은(는) 비트겟 선물 미상장 종목이에요. 바이낸스 현물 모드에서 조회할 수 있어요.`);
+      return;
+    }
+  }
   if (sym !== state.code){ state.viewCount = 60; state.viewOffset = 0; }
   state.code = sym;
   if (!state.coins.includes(sym)) state.coins.unshift(sym);
@@ -1021,18 +1331,39 @@ async function loadCoin(sym){
   renderMovers();
   renderHaFlip();
   loadLongShort(sym);
+  updateCoinInfo(bgMap || (state.bgTickers ? state.bgTickers.data : null));
+  updateChartVenueMeta();
   document.getElementById("heroCard").classList.add("loading");
   try{
-    const [dk, hk, m15, m5, m30, h4, wk, mn, t24r] = await Promise.all([
+    const [dk, hk, m15, m5, m30, h4, wk, mn, t24r, bgFund] = await Promise.all([
       getKlines(sym,"1d",95), getKlines(sym,"1h",120), getKlines(sym,"15m",60),
       getKlines(sym,"5m",120), getKlines(sym,"30m",120), getKlines(sym,"4h",120),
       getKlines(sym,"1w",150), getKlines(sym,"1M",120),
-      fetch(`${BASE}/api/v3/ticker/24hr?symbol=${sym}`)
+      bgMode ? Promise.resolve(null) : fetch(`${BASE}/api/v3/ticker/24hr?symbol=${sym}`),
+      bgMode ? fetchBgFunding(sym) : Promise.resolve(null)
     ]);
-    if (!t24r.ok) throw new Error("없는 코인이거나 조회 실패");
-    const t24 = await t24r.json();
+    if (seq !== coinLoadSeq || gen !== marketGen) return;
+    let t24 = null, bgT = null;
+    if (bgMode){
+      bgT = bgMap ? bgMap[sym] : null;
+      if (!bgT) throw new Error("비트겟 선물 시세를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+      t24 = {lastPrice: bgT.last, priceChangePercent: bgT.pct, quoteVolume: bgT.qv};
+      const rate = (bgFund && bgFund.rate != null) ? bgFund.rate : bgT.funding;
+      state.coinFunding = {sym, rate, intervalH: bgFund ? bgFund.intervalH : null, nextUpdate: bgFund ? bgFund.nextUpdate : null};
+    } else {
+      if (!t24r.ok) throw new Error("없는 코인이거나 조회 실패");
+      t24 = await t24r.json();
+      state.coinFunding = null;
+    }
+    if (seq !== coinLoadSeq || gen !== marketGen) return;
     const lastP = +t24.lastPrice, pct24 = +t24.priceChangePercent, qv24 = +t24.quoteVolume;
-    const prev90 = dk.filter(x=>!x.open).slice(-90);
+    let prev90 = dk.filter(x=>!x.open).slice(-90);
+    if (bgMode){
+      /* 비트겟 선물은 candles 1Dutc가 90개(진행 중 포함)라 완료 일봉 90개를 history-candles로 받아 90일 평균을 맞춥니다 */
+      const d90 = await getDaily90(sym, false).catch(()=>null);
+      if (seq !== coinLoadSeq || gen !== marketGen) return;
+      if (d90 && d90.length) prev90 = d90.slice(-90);
+    }
     if(prev90.length === 90) state.dailyCache[sym] = {at:Date.now(), prev90};
     const avg90 = prev90.reduce((a,b)=>a+b.v,0)/Math.max(1,prev90.length);
     const vr = avg90>0 ? qv24/avg90 : 1;
@@ -1067,9 +1398,11 @@ async function loadCoin(sym){
     const tp1 = buy1 + risk*2, tp2 = buy1 + risk*3;
     const verdict = r1h>=74?"과열 주의 (추격 금지)":(grp==="C"?"관망 (약세·이탈 경고)":(met>=4&&m15Bull?"1차 분할 진입 검토":"눌림·확인 대기"));
 
-    state.coin = {sym, lastP, pct24, qv24, avg90, vr, vt, ch90, hsLbl, grp, e20, e60, r1h, macd, steps, met, buy1, buy2, tp1, tp2, stop, verdict, dk, hk, m15, m5, m30, h4, wk, mn};
+    state.coin = {sym, lastP, pct24, qv24, avg90, vr, vt, ch90, hsLbl, grp, e20, e60, r1h, macd, steps, met, buy1, buy2, tp1, tp2, stop, verdict, dk, hk, m15, m5, m30, h4, wk, mn,
+      market: state.market, funding: state.coinFunding ? state.coinFunding.rate : null,
+      oi: bgT ? bgT.oi : null, oiUsd: (bgT && bgT.oi) ? bgT.oi * lastP : null};
 
-    document.getElementById("asOfText").textContent = `${hk[hk.length-1].d} 기준 · 아이폰 단독 실행`;
+    document.getElementById("asOfText").textContent = `${bgMode?"비트겟 선물":"바이낸스 현물"} · ${hk[hk.length-1].d} 기준 · 아이폰 단독 실행`;
     document.getElementById("coinName").textContent = sym.replace("USDT","");
     document.getElementById("coinCode").textContent = sym;
     const gb = document.getElementById("coinGrp");
@@ -1095,9 +1428,22 @@ async function loadCoin(sym){
       <div class="safe-card amber"><div class="lbl">2차 목표 (1:3)</div><div class="num">${fmtP(tp2)}</div><div class="diff" style="color:#fbbf24">${pd(tp2)}</div><div class="desc">추세 보유</div></div>`;
     document.getElementById("stopCard").innerHTML = `<div class="between"><span class="lbl">손절선</span><span class="mono" style="color:#fb7185;font-size:12px">${pd(stop)}</span></div><div class="num">${fmtP(stop)}</div><div class="desc">1h EMA20 ${fmtP(e20)} · EMA60 ${fmtP(e60)} · RSI ${r1h.toFixed(1)} · MACD ${macd}</div>`;
     document.getElementById("manualCallout").textContent = `${verdict} — 1h 돌파 확정 → 저거래량 눌림 → 15m 반등 양봉 순서로 확인하세요.`;
+    updateCoinInfo(state.bgTickers ? state.bgTickers.data : null);
+    updateChartVenueMeta();
     drawChart();
-  }catch(e){ showErr(e.message); }
-  finally{ document.getElementById("heroCard").classList.remove("loading"); }
+    if (!bgMode) refreshBgLine();   /* 바이낸스 모드: 종목 카드의 비트겟 선물 상장·펀딩비 한 줄 갱신 */
+  }catch(e){
+    if (gen === marketGen && seq === coinLoadSeq){
+      /* 실패한 심볼로 state.code가 남지 않도록 직전에 보던 종목으로 되돌림 */
+      if (state.coin && state.coin.sym && state.coin.sym !== state.code){
+        state.code = state.coin.sym;
+        renderWatchlist(); renderFavList(); renderWarnBox(); renderHigh(); renderMovers(); renderHaFlip();
+        updateCoinInfo(state.bgTickers ? state.bgTickers.data : null); updateChartVenueMeta();
+      }
+      showErr(e.message);
+    }
+  }
+  finally{ if (seq === coinLoadSeq) document.getElementById("heroCard").classList.remove("loading"); }
 }
 
 /* 롱/숏 포지션 비율: 바이낸스 선물(USDS-M) 우선, 막히면(451·CORS·심볼 없음) Bitget → Gate 순서로 폴백 */
@@ -1134,8 +1480,8 @@ function parseGateLs(json, key){
   return lsFromRatio(parseFloat(x[key]), (+x.time||0)*1000);
 }
 async function fetchLongShort(sym){
-  /* 1) 바이낸스 선물: 상위 트레이더 포지션 기준 + 전체 계정 기준 (각 5초 타임아웃, 병렬) */
-  try{
+  /* 비트겟 선물 모드에서는 비트겟 기준을 먼저, 바이낸스 모드에서는 바이낸스 선물을 먼저 시도한다 */
+  const tryBinance = async ()=>{
     const base = "https://fapi.binance.com/futures/data";
     const [posR, accR] = await Promise.allSettled([
       fetchJsonTimeout(`${base}/topLongShortPositionRatio?symbol=${sym}&period=1h&limit=1`),
@@ -1144,9 +1490,9 @@ async function fetchLongShort(sym){
     const pos = posR.status==="fulfilled" ? parseBinanceLs(posR.value) : null;
     const acc = accR.status==="fulfilled" ? parseBinanceLs(accR.value) : null;
     if(pos || acc) return {source:"바이낸스 선물", tf:"1h", pos, acc};
-  }catch(e){}
-  /* 2) Bitget 선물: 포지션 기준 + 계정 기준 */
-  try{
+    return null;
+  };
+  const tryBitget = async ()=>{
     const base = "https://api.bitget.com/api/v2/mix/market";
     const [posR, accR] = await Promise.allSettled([
       fetchJsonTimeout(`${base}/position-long-short?symbol=${sym}&productType=usdt-futures&period=1h`),
@@ -1155,14 +1501,19 @@ async function fetchLongShort(sym){
     const pos = posR.status==="fulfilled" ? parseBitgetLs(posR.value, "longShortPositionRatio") : null;
     const acc = accR.status==="fulfilled" ? parseBitgetLs(accR.value, "longShortAccountRatio") : null;
     if(pos || acc) return {source:"Bitget 선물", tf:"1h", pos, acc};
-  }catch(e){}
-  /* 3) Gate 선물: 상위 트레이더 포지션 규모 기준 + 전체 계정 기준 */
-  try{
+    return null;
+  };
+  const tryGate = async ()=>{
     const c = sym.replace(/USDT$/,"") + "_USDT";
     const j = await fetchJsonTimeout(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${encodeURIComponent(c)}&interval=1h&limit=1`);
     const pos = parseGateLs(j, "top_lsr_size"), acc = parseGateLs(j, "lsr_account");
     if(pos || acc) return {source:"Gate 선물", tf:"1h", pos, acc};
-  }catch(e){}
+    return null;
+  };
+  const order = isBitget() ? [tryBitget, tryBinance, tryGate] : [tryBinance, tryBitget, tryGate];
+  for (const fn of order){
+    try{ const r = await fn(); if(r) return r; }catch(e){}
+  }
   return null;
 }
 async function loadLongShort(sym){
@@ -1824,7 +2175,7 @@ function syncFsControls(m){
   const tf = document.getElementById("fsTf"); if (tf) tf.textContent = `${IV_LABEL[iv]||iv} · HA`;
   const pr = document.getElementById("fsPrice"); if (pr) pr.textContent = fmtP(c.lastP);
   const cg = document.getElementById("fsChg"); if (cg) { cg.textContent = `${c.pct24>=0?'▲':'▼'} ${fmtPct(c.pct24)}`; cg.className = "fs-chg " + (c.pct24>=0?"up":"dn"); }
-  const meta = document.getElementById("fsMeta"); if (meta) meta.textContent = `24h $${(c.qv24/1e6).toFixed(2)}M · 90일 대비 ${c.vr.toFixed(2)}배${m?` · ${IV_LABEL[iv]||iv} ${m.total}봉`:''}`;
+  const meta = document.getElementById("fsMeta"); if (meta) meta.textContent = `${isBitget()?`비트겟 선물${c.funding!=null?` · 펀딩 ${fmtFunding(c.funding)}`:""} · `:""}24h $${(c.qv24/1e6).toFixed(2)}M · 90일 대비 ${c.vr.toFixed(2)}배${m?` · ${IV_LABEL[iv]||iv} ${m.total}봉`:''}`;
   document.querySelectorAll("#fsIvStrip button").forEach(b=>b.classList.toggle("active", b.dataset.iv===iv));
   const zi = document.getElementById("fsZoomInfo"); if (zi && m) zi.textContent = `${m.vc}봉 보기${m.vo>0?` · +${m.vo}봉 전`:''}`;
   const fl = document.getElementById("fsDivLegendTxt"); if (fl && m) { fl.textContent = m.divTxt; fl.style.color = m.divBull && m.divBear ? "#fbbf24" : m.divBull ? "#4ade80" : m.divBear ? "#fb7185" : ""; }
@@ -2062,9 +2413,17 @@ async function getDaily90(sym, force){
   const c = state.dailyCache[sym];
   if(!force && c && Date.now()-c.at < DAILY_CACHE_MS) return c.prev90;
   if(dailyInflight[sym]) return dailyInflight[sym];
+  const gen = marketGen, bgMode = isBitget();
   const p = (async ()=>{
-    const dk = await getKlines(sym, "1d", 92);
-    const p90 = dk.filter(x=>!x.open);
+    let p90;
+    if (bgMode){
+      /* 비트겟 선물: history-candles 1Dutc는 완료 일봉만 반환(최대 90개) */
+      p90 = await bgKlines(sym, "1d", 90, true);
+    } else {
+      const dk = await getKlines(sym, "1d", 92);
+      p90 = dk.filter(x=>!x.open);
+    }
+    if (gen !== marketGen) return null;
     const prev90 = p90.length >= 90 ? p90.slice(-90) : null;
     state.dailyCache[sym] = {at:Date.now(), prev90};
     return prev90;
@@ -2075,14 +2434,17 @@ async function getDaily90(sym, force){
 
 const MOVER_PCT = 10, MOVER_MIN_QV = 2e6, MOVER_LIMIT = 30;
 async function loadMovers(silent, force){
+  const gen = marketGen;
   try{
-    const ticks = await getTickers24h(!!force);
-    const items = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&+t.quoteVolume>=MOVER_MIN_QV&&Math.abs(+t.priceChangePercent)>=MOVER_PCT)
-      .map(t=>({code:t.symbol, name:t.symbol.replace("USDT",""), price:+t.lastPrice, pct:+t.priceChangePercent, qv:+t.quoteVolume/1e6}));
+    const ticks = await getMarketTickers(!!force);
+    if (gen !== marketGen) return;
+    const items = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&t.qv>=MOVER_MIN_QV&&Math.abs(t.pct)>=MOVER_PCT)
+      .map(t=>({code:t.symbol, name:t.symbol.replace("USDT",""), price:t.last, pct:t.pct, qv:t.qv/1e6}));
     items.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct));
     state.movers = {items, up:items.filter(x=>x.pct>0).length, dn:items.filter(x=>x.pct<0).length, at:new Date()};
     renderMovers();
   }catch(e){
+    if (gen !== marketGen) return;
     if(!state.movers && !silent){
       const el = document.getElementById("moverList");
       if(el) el.innerHTML = `<div class="sub" style="padding:8px 2px">급등·급락 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</div>`;
@@ -2136,27 +2498,31 @@ function haFlipOf(klines){
 async function loadHaFlip(force){
   if(state.haScanning) return;
   state.haScanning = true;
+  const gen = marketGen;
   const btn = document.getElementById("haFlipRefresh");
   if(btn){ btn.disabled = true; btn.textContent = "스캔중…"; }
   let failed = 0;
   try{
-    const ticks = await getTickers24h(!!force);
-    const cands = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&+t.quoteVolume>=HA_MIN_QV);
+    const ticks = await getMarketTickers(!!force);
+    if (gen !== marketGen) return;
+    const cands = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&t.qv>=HA_MIN_QV);
     haSubText(`스캔 중... 0/${cands.length}`);
     const up = [], dn = [];
     let baseClose = 0;
     for(let i=0;i<cands.length;i+=HA_BATCH){
+      if (gen !== marketGen) return;
       const batch = cands.slice(i,i+HA_BATCH);
       const res = await Promise.all(batch.map(async t=>{
         try{
           const kl = await getKlines(t.symbol, "15m", HA_LIMIT);
           const f = haFlipOf(kl);
           if(!f) return null;
-          const lp = +t.lastPrice;
+          const lp = +t.last;
           if(!(lp>0)) return null;
-          return {code:t.symbol, name:t.symbol.replace("USDT",""), price:lp, pct24:+t.priceChangePercent, qv:+t.quoteVolume/1e6, kind:f.kind, baseClose:f.baseClose};
+          return {code:t.symbol, name:t.symbol.replace("USDT",""), price:lp, pct24:+t.pct, qv:+t.qv/1e6, kind:f.kind, baseClose:f.baseClose};
         }catch(e){ failed++; return null; }
       }));
+      if (gen !== marketGen) return;
       res.forEach(x=>{ if(!x) return; baseClose = Math.max(baseClose, x.baseClose); (x.kind==="up"?up:dn).push(x); });
       haSubText(`스캔 중... ${Math.min(cands.length, i+HA_BATCH)}/${cands.length}`);
     }
@@ -2164,6 +2530,7 @@ async function loadHaFlip(force){
     state.haFlip = {up, dn, total:cands.length, failed, baseClose, at:new Date()};
     renderHaFlip();
   }catch(e){
+    if (gen !== marketGen) return;
     if(!state.haFlip){
       haSubText("15분봉 목록을 불러오지 못했어요 · 잠시 후 ‘새로고침’을 다시 눌러 주세요");
       const el1 = document.getElementById("haUpList"), el2 = document.getElementById("haDnList");
@@ -2171,9 +2538,11 @@ async function loadHaFlip(force){
       if(el2) el2.innerHTML = `<div class="sub" style="padding:8px 2px">불러오지 못했어요.</div>`;
     }
   }finally{
-    state.haScanning = false;
-    if(btn){ btn.disabled = false; btn.textContent = "새로고침"; }
-    if(state.haFlip){ const sub = document.getElementById("haFlipSub"); if(sub && sub.textContent.startsWith("스캔 중")) renderHaFlip(); }
+    if (gen === marketGen){
+      state.haScanning = false;
+      if(btn){ btn.disabled = false; btn.textContent = "새로고침"; }
+      if(state.haFlip){ const sub = document.getElementById("haFlipSub"); if(sub && sub.textContent.startsWith("스캔 중")) renderHaFlip(); }
+    }
   }
 }
 function renderHaFlip(){
@@ -2217,37 +2586,49 @@ function openCoinIv(code, iv){
 async function runScan(force){
   if(state.scanning) return;
   state.scanning = true;
+  const gen = marketGen;
   const btn=document.getElementById("scanBtn"); btn.textContent="스캔중..."; btn.disabled=true; showErr("");
   try{
-    const [infoR, ticks] = await Promise.all([fetch(`${BASE}/api/v3/exchangeInfo`), getTickers24h(!!force)]);
-    const info = await infoR.json();
-    const tr = new Set(info.symbols.filter(s=>s.status==="TRADING"&&s.quoteAsset==="USDT"&&s.isSpotTradingAllowed!==false).map(s=>s.symbol));
-    const cands = ticks.filter(t=>tr.has(t.symbol)&&!STABLES.has(t.symbol)&&/^[A-Z0-9]+USDT$/.test(t.symbol)&&+t.quoteVolume>=2e6);
+    let cands;
+    if (isBitget()){
+      const ticks = await getMarketTickers(!!force);
+      if (gen !== marketGen) return;
+      cands = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&t.qv>=2e6);
+    } else {
+      const [infoR, ticks] = await Promise.all([fetch(`${BASE}/api/v3/exchangeInfo`), getTickers24h(!!force)]);
+      const info = await infoR.json();
+      const tr = new Set(info.symbols.filter(s=>s.status==="TRADING"&&s.quoteAsset==="USDT"&&s.isSpotTradingAllowed!==false).map(s=>s.symbol));
+      cands = ticks.filter(t=>tr.has(t.symbol)&&!STABLES.has(t.symbol)&&/^[A-Z0-9]+USDT$/.test(t.symbol)&&+t.quoteVolume>=2e6)
+        .map(t=>({symbol:t.symbol, last:+t.lastPrice, pct:+t.priceChangePercent, qv:+t.quoteVolume}));
+    }
+    if (gen !== marketGen) return;
     const hits = [];
     for (let i=0; i<cands.length; i+=10){
+      if (gen !== marketGen) return;
       const batch = cands.slice(i,i+10);
       const res = await Promise.all(batch.map(async t=>{
         try{
           const prev = await getDaily90(t.symbol, !!force);
           if(!prev) return null;
           const avg = prev.reduce((a,b)=>a+b.v,0)/90;
-          const vr = +t.quoteVolume/avg;
+          const vr = t.qv/avg;
           if(vr<3) return null;
-          const ch = Math.max(...prev.map(x=>x.c)), wh = Math.max(...prev.map(x=>x.h)), lp=+t.lastPrice, p24=+t.priceChangePercent;
+          const ch = Math.max(...prev.map(x=>x.c)), wh = Math.max(...prev.map(x=>x.h)), lp=t.last, p24=t.pct;
           const hk = await getKlines(t.symbol,"1h",30);
           const e20 = ema(hk.map(x=>x.c),20).pop();
           const grp = (p24<=-5||lp<e20)?"C":((p24>12&&lp>=e20)?"B":"A");
           const hs = lp>wh?"꼬리돌파":(lp>ch?"종가돌파":(lp>=ch*0.99?"전고근접":""));
-          return {code:t.symbol, name:t.symbol.replace("USDT",""), grp, price:lp, pct24:p24, vr, qv:+t.quoteVolume/1e6, hs};
+          return {code:t.symbol, name:t.symbol.replace("USDT",""), grp, price:lp, pct24:p24, vr, qv:t.qv/1e6, hs};
         }catch(e){return null;}
       }));
+      if (gen !== marketGen) return;
       res.forEach(x=>{if(x) hits.push(x);});
     }
     hits.sort((a,b)=>({A:0,B:1,C:2}[a.grp]-{A:0,B:1,C:2}[b.grp])||(b.vr-a.vr));
     state.scan = {total:cands.length, items:hits};
     renderScan();
-  }catch(e){ showErr("스캔 실패: "+e.message); }
-  finally{ state.scanning = false; btn.textContent="지금 스캔"; btn.disabled=false; }
+  }catch(e){ if (gen === marketGen) showErr("스캔 실패: "+e.message); }
+  finally{ if (gen === marketGen){ state.scanning = false; btn.textContent="지금 스캔"; btn.disabled=false; } }
 }
 
 function renderScan(){
@@ -2272,6 +2653,15 @@ function highSubText(txt){ const el = document.getElementById("highSub"); if(el)
 function fmtUtcDate(ms){ const d = new Date(ms); const p = x=>String(x).padStart(2,"0"); return `${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}`; }
 /* 종목별 1d 3봉을 받아 마지막 '완료된' 일봉(closeTime < now)을 고른다. 마지막 봉이 진행 중이면 그 앞 봉 */
 async function fetchPrevDaily(sym){
+  if (isBitget()){
+    /* 비트겟 선물: history-candles 1Dutc는 완료 일봉만 반환 → 마지막 봉이 전일 */
+    const dk = await bgKlines(sym, "1d", 4, true);
+    if(!Array.isArray(dk) || dk.length < 2) return null;
+    const prev = dk[dk.length-1];
+    const prevHigh = +prev.h, prevClose = +prev.c;
+    if(!(prevHigh>0) || !(prevClose>0)) return null;
+    return {prevHigh, prevClose, openTime:+prev.ts};
+  }
   const r = await fetch(`${BASE}/api/v3/klines?symbol=${sym}&interval=1d&limit=3`, {cache:"no-store"});
   if(!r.ok) throw new Error("klines "+r.status);
   const dk = await r.json();
@@ -2287,30 +2677,34 @@ async function fetchPrevDaily(sym){
 async function runHighScan(auto, force){
   if(state.highScanning) return;
   state.highScanning = true;
+  const gen = marketGen;
   const btn = document.getElementById("highScanBtn");
   if(btn){ btn.disabled = true; btn.textContent = "스캔중…"; }
   let failed = false;
   try{
-    const ticks = await getTickers24h(!!force);
-    const cands = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&+t.quoteVolume>=HIGH_MIN_QV);
+    const ticks = await getMarketTickers(!!force);
+    if (gen !== marketGen) return;
+    const cands = ticks.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!STABLES.has(t.symbol)&&t.qv>=HIGH_MIN_QV);
     highSubText(`스캔 중... 0/${cands.length}`);
     const items = [];
     for(let i=0;i<cands.length;i+=HIGH_BATCH){
+      if (gen !== marketGen) return;
       const batch = cands.slice(i,i+HIGH_BATCH);
       const res = await Promise.all(batch.map(async t=>{
         try{
           const prev = await fetchPrevDaily(t.symbol);
           if(!prev) return null;
-          const lp = +t.lastPrice;
+          const lp = +t.last;
           if(!(lp>0)) return null;
           const {prevHigh, prevClose} = prev;
           if(!(lp > prevClose)) return null; /* 전날 종가보다 오른 종목만 */
           const kind = lp > prevHigh ? "break" : "up";
-          return {code:t.symbol, name:t.symbol.replace("USDT",""), price:lp, pct24:+t.priceChangePercent, qv:+t.quoteVolume/1e6,
+          return {code:t.symbol, name:t.symbol.replace("USDT",""), price:lp, pct24:+t.pct, qv:+t.qv/1e6,
             prevHigh, prevClose, prevDate:fmtUtcDate(prev.openTime), kind,
             closeDiff:(lp/prevClose-1)*100, highDiff:(lp/prevHigh-1)*100};
         }catch(e){ return null; }
       }));
+      if (gen !== marketGen) return;
       res.forEach(x=>{ if(x) items.push(x); });
       highSubText(`스캔 중... ${Math.min(cands.length, i+HIGH_BATCH)}/${cands.length}`);
     }
@@ -2319,15 +2713,18 @@ async function runHighScan(auto, force){
     state.high = {items, total:cands.length, at:new Date()};
     renderHigh();
   }catch(e){
+    if (gen !== marketGen) return;
     failed = true;
     if(!state.high){
       const el = document.getElementById("highList");
       if(el) el.innerHTML = `<div class="sub" style="padding:8px 2px">전날 일봉 목록을 불러오지 못했어요. 잠시 후 ‘스캔’을 다시 눌러 주세요.</div>`;
     }
   }finally{
-    state.highScanning = false;
-    if(btn){ btn.disabled = false; btn.textContent = "스캔"; }
-    highSubText(failed ? "스캔 실패 · 다시 시도해 주세요" : HIGH_SUB_DEFAULT);
+    if (gen === marketGen){
+      state.highScanning = false;
+      if(btn){ btn.disabled = false; btn.textContent = "스캔"; }
+      highSubText(failed ? "스캔 실패 · 다시 시도해 주세요" : HIGH_SUB_DEFAULT);
+    }
   }
 }
 function renderHigh(){
@@ -2372,7 +2769,63 @@ document.getElementById("moverRefresh").onclick = ()=>loadMovers(false, true);
 document.getElementById("haFlipRefresh").onclick = ()=>loadHaFlip(true);
 setInterval(()=>{ if(document.hidden) return; loadMovers(true); }, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && state.movers && Date.now()-state.movers.at.getTime()>=60000) loadMovers(true); });
+/* ── 거래소 전환: 바이낸스 현물 ↔ 비트겟 선물 ── */
+function clearMarketCaches(){
+  state.tickers = null; tickersPromise = null;
+  state.bgTickers = null; state.bgTickerErr = false; bgTickersPromise = null;
+  state.dailyCache = {}; for (const k in dailyInflight) delete dailyInflight[k];
+  state.scan = null; state.movers = null; state.high = null; state.haFlip = null;
+  state.harmCache = null; state.ls = undefined; state.lsCode = null; state.coinFunding = null;
+  for (const k in lsCache) delete lsCache[k];
+  lsReqSeq++;
+  state.scanning = false; state.haScanning = false; state.highScanning = false;
+}
+async function setMarket(m){
+  m = (m === "bitget") ? "bitget" : "binance";
+  if (state.market === m) return;
+  const hadScan = !!state.scan;
+  state.market = m; lsSet("cmarket", m);
+  marketGen++;
+  clearMarketCaches();
+  applyMarketUI();
+  showErr("");
+  let code = state.code, notice = "";
+  if (m === "bitget"){
+    let bgMap = null;
+    try{ bgMap = await getBitgetTickers(true); }catch(e){ bgMap = null; }
+    if (state.market !== "bitget") return;
+    if (bgMap && !bgMap[code]){
+      const oldName = code.replace(/USDT$/, "");
+      code = bgMap["BTCUSDT"] ? "BTCUSDT" : Object.keys(bgMap)[0];
+      state.code = code; state.coin = null;
+      notice = `${oldName}은(는) 비트겟 선물 미상장 종목이라 ${code.replace(/USDT$/,"")}(으)로 전환했어요.`;
+    }
+  } else {
+    try{
+      const ticks = await getTickers24h(true);
+      if (state.market !== "binance") return;
+      const has = ticks.some(t=>t.symbol === code);
+      if (!has){
+        const oldName = code.replace(/USDT$/, "");
+        code = "BTCUSDT"; state.code = code; state.coin = null;
+        notice = `${oldName}은(는) 바이낸스 현물 미상장 종목이라 BTC로 전환했어요.`;
+      }
+    }catch(e){}
+  }
+  updateCoinInfo(state.bgTickers ? state.bgTickers.data : null);
+  updateChartVenueMeta();
+  loadSmaBadges(true);
+  loadCoin(code);
+  if (notice) showNotice(notice);   /* loadCoin 시작 시 지우는 오류문구 뒤에 안내를 띄움 */
+  loadMovers(false, true);
+  loadHaFlip(true);
+  runHighScan(false, true);
+  if (hadScan) runScan(true);
+  if (m !== "bitget") refreshBgLine();
+}
+
 document.getElementById("searchForm").onsubmit = e=>{e.preventDefault(); const v=document.getElementById("searchInput").value.trim(); if(v) loadCoin(v);};
+document.querySelectorAll("#mktSwitch button").forEach(b=>b.onclick=()=>setMarket(b.dataset.market));
 document.getElementById("favBtn").onclick = ()=>{const n=!state.favs[state.code]; state.favs[state.code]=n; lsSet("cfav:"+state.code,n?"1":"0"); renderWatchlist(); renderFavList(); if(state.coin){const fb=document.getElementById("favBtn"); fb.textContent=n?"★ 관심중":"☆ 관심"; fb.className="chip sm "+(n?"active":"");}};
 document.querySelectorAll("#ivStrip button").forEach(b=>b.onclick=()=>setChartInterval(b.dataset.iv));
 document.querySelectorAll("#fsIvStrip button").forEach(b=>b.onclick=()=>setChartInterval(b.dataset.iv));
@@ -2388,6 +2841,7 @@ async function refreshAll(){
       loadFng(),
       loadCmc(true),
       loadSmaBadges(true),
+      getBitgetTickers(true).then(()=>{ if(state.bgTickers){ updateCoinInfo(state.bgTickers.data); updateChartVenueMeta(); renderFavList(); } }).catch(()=>{}),
       loadCoin(state.code),
       loadMovers(false, true),
       (async ()=>{ await waitIdle(()=>state.haScanning); await loadHaFlip(true); })(),
@@ -2466,6 +2920,7 @@ applyEma9Btn();
 applyDivBtn();
 applyXabcdBtn();
 applyUtBtn();
+applyMarketUI();
 renderWatchlist();
 renderFavList();
 loadSmaBadges();
@@ -2473,7 +2928,12 @@ loadFng();
 loadCmc();
 loadWarnings();
 loadMovers();
-loadCoin("HOMEUSDT");
+if (isBitget()){
+  getBitgetTickers().then(map=>{ const first = map["HOMEUSDT"] ? "HOMEUSDT" : (map["BTCUSDT"] ? "BTCUSDT" : Object.keys(map)[0]); loadCoin(first); })
+    .catch(()=>loadCoin("HOMEUSDT"));
+} else {
+  loadCoin("HOMEUSDT");
+}
 setTimeout(()=>runHighScan(true), 400);
 setTimeout(()=>loadHaFlip(), 450);
 </script>
