@@ -2796,12 +2796,12 @@ function renderHigh(){
 }
 
 /* ⚡ 5분봉 단타 유력 후보: 완료 15분봉 HA 양봉/음→양 + 완료 5분봉 VWAP·EMA9/20·RSI/다이버전스·거래량/저점 방어 → 최대 3종 */
-const SCALP_MAX_SCAN = 22, SCALP_MAX_SHOW = 3, SCALP_MIN_QV = 2e6, SCALP_DIV_RECENT = 10;
+const SCALP_MAX_SCAN = 50, SCALP_MAX_SHOW = 3, SCALP_MIN_QV = 2e6, SCALP_DIV_RECENT = 10;
 function scalpVenueLabel(){ return isBitget() ? "비트겟 선물" : "바이낸스 현물"; }
 function scalpSubDefault(){ return `${scalpVenueLabel()} · 15m HA · 5m VWAP · EMA9≥20 · 관찰용`; }
 function scalpSubText(txt){ const el = document.getElementById("scalpSub"); if(el) el.textContent = txt; }
 function scalpWarned(code){ const w = warnOf(code); return !!(w && (w.level === "danger" || w.level === "warn")); }
-/* 대상: 현재 시장 티커(스테이블·경고 종목 제외) → state.scan의 A/B그룹 우선 + 24h 거래대금 상위 보조, 최대 22종 */
+/* 대상: 현재 시장 티커(스테이블·경고 종목 제외) → state.scan의 A/B그룹 우선 + 24h 거래대금 상위 보조, 최대 50종 */
 function scalpPickTargets(ticks){
   const pool = (ticks || []).filter(t => /^[A-Z0-9]+USDT$/.test(t.symbol) && !STABLES.has(t.symbol) && +t.qv >= SCALP_MIN_QV && !scalpWarned(t.symbol));
   const bySym = {};
