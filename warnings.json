@@ -1,6 +1,7 @@
 {
-  "updated_at": "2026-12-27 10:03 KST",
+  "updated_at": "2026-12-27 11:03 KST",
   "items": {
+    "BIGTIMEUSDT": {"level": "warn", "badge": "투자주의·숏스퀴즈", "text": "12/27 업비트 투자주의(해외 가격차 과다) · 바이낸스 선물 펀딩 -1.706% 급등"},
     "DYMUSDT": {"level": "warn", "badge": "펀딩1h·해킹여파", "text": "12/26 바이낸스 선물 펀딩 주기 4h→1h 단축 · 12/14 Hub 익스플로잇 보상안(최대 6,500만 DYM) 통과"},
     "GUNUSDT": {"level": "danger", "badge": "해킹·입출금 중단", "text": "12/24 Gunzilla 사이버공격으로 메인넷 중단·주요 거래소 입출금 닫힘 (12/11 Bybit 선물 상폐)"},
     "PNUTUSDT": {"level": "danger", "badge": "상폐 급락", "text": "바이낸스 12/16 현물 상폐 발표 후 -58% 급락 · 출금 마감 2027-02-16"},
