@@ -230,6 +230,16 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
 .venue-link.cur{box-shadow:0 0 0 1px rgba(238,242,247,.25) inset}
 .chart-venue-meta{margin-top:5px;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .err.info{background:var(--amber-dim);border-color:rgba(245,158,11,.45);color:#fbbf24}
+/* ⚡ 5분봉 단타 유력 후보 카드 */
+#scalpList{max-height:none}
+.scalp-item{align-items:flex-start}
+.scalp-meta{display:flex;flex-wrap:wrap;gap:3px 9px;margin-top:4px;font-size:11px;font-weight:700;color:#cbd5e1}
+.scalp-kv{display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap}
+.scalp-kv .k{color:var(--muted);font-weight:600}
+.scalp-kv .v{font-family:var(--mono)}
+.scalp-kv .v.scalp-warn{color:#fbbf24}
+.scalp-warn-tag{color:#fbbf24;font-size:10px;font-weight:800}
+.wrap > .card{scroll-margin-top:10px}
 </style>
 </head>
 <body>
@@ -477,6 +487,21 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
     <div class="scan-list" id="moverList"><div class="sub" style="padding:8px 2px">불러오는 중…</div></div>
   </div>
 
+  <div class="card" id="scalpCard">
+    <div class="between">
+      <div>
+        <div class="title">⚡ 5분봉 단타 유력 후보</div>
+        <div class="sub" id="scalpSub">15m HA · 5m VWAP · EMA9≥20 · 관찰용</div>
+      </div>
+      <div class="row" style="gap:6px;flex:0 0 auto">
+        <span class="sub mono" id="scalpAsOf" style="text-align:right">-</span>
+        <button class="chip sm" id="scalpRefresh" type="button">새로고침</button>
+      </div>
+    </div>
+    <div class="scan-list" id="scalpList"><div class="sub" style="padding:8px 2px">불러오는 중…</div></div>
+    <div class="sub" style="margin-top:7px;line-height:1.45">단순 지표 관찰용 후보이며 수익 보장·투자 권유 아님 · 직전 5분봉 저점 바깥 손절 참고</div>
+  </div>
+
   <div class="card">
     <div class="between">
       <div class="title">크립토 공포 · 탐욕 지수</div>
@@ -598,6 +623,8 @@ const state = {
   highScanning: false,
   haFlip: null,
   haScanning: false,
+  scalp: null,
+  scalpScanning: false,
   ls: null,
   lsCode: null,
   dailyCache: {},
@@ -980,6 +1007,7 @@ function applyMarketUI(){
   if (!state.movers){ const ml = document.getElementById("moverList"); if (ml) ml.innerHTML = `<div class="sub" style="padding:8px 2px">불러오는 중…</div>`; }
   if (!state.high){ const hl = document.getElementById("highList"); if (hl) hl.innerHTML = `<div class="sub" style="padding:8px 2px">스캔 준비 중…</div>`; const hc = document.getElementById("highCounts"); if (hc) hc.textContent = "-"; }
   if (!state.haFlip){ const u = document.getElementById("haUpList"), d = document.getElementById("haDnList"); if (u) u.innerHTML = `<div class="sub" style="padding:8px 2px">불러오는 중…</div>`; if (d) d.innerHTML = `<div class="sub" style="padding:8px 2px">불러오는 중…</div>`; }
+  if (!state.scalp){ scalpSubText(scalpSubDefault()); const sa = document.getElementById("scalpAsOf"); if (sa) sa.textContent = "-"; const sl = document.getElementById("scalpList"); if (sl) sl.innerHTML = `<div class="sub" style="padding:8px 2px">불러오는 중…</div>`; }
   updateCoinInfo(state.bgTickers ? state.bgTickers.data : null);
   updateChartVenueMeta();
 }
@@ -2574,13 +2602,17 @@ function renderHaFlip(){
     dnEl.querySelectorAll(".scan-item").forEach(it=>it.onclick=()=>openCoinIv(it.dataset.code, "15m"));
   }
 }
-function openCoinIv(code, iv){
+function openCoinIv(code, iv, scrollEl){
   if(iv && IV_LABEL[iv]){
     state.interval = iv;
     document.querySelectorAll("#ivStrip button").forEach(x=>x.classList.toggle("active", x.dataset.iv===iv));
   }
-  loadCoin(code);
-  window.scrollTo({top:0, behavior:"smooth"});
+  const p = loadCoin(code);
+  if (scrollEl && scrollEl.scrollIntoView){
+    /* 종목 로딩·재렌더로 높이가 바뀐 뒤에 차트 카드로 부드럽게 이동 */
+    const go = () => scrollEl.scrollIntoView({behavior:"smooth", block:"start"});
+    if (p && p.then) p.then(go, go); else go();
+  } else window.scrollTo({top:0, behavior:"smooth"});
 }
 
 async function runScan(force){
@@ -2763,6 +2795,183 @@ function renderHigh(){
   });
 }
 
+/* ⚡ 5분봉 단타 유력 후보: 완료 15분봉 HA 양봉/음→양 + 완료 5분봉 VWAP·EMA9/20·RSI/다이버전스·거래량/저점 방어 → 최대 3종 */
+const SCALP_MAX_SCAN = 22, SCALP_MAX_SHOW = 3, SCALP_MIN_QV = 2e6, SCALP_DIV_RECENT = 10;
+function scalpVenueLabel(){ return isBitget() ? "비트겟 선물" : "바이낸스 현물"; }
+function scalpSubDefault(){ return `${scalpVenueLabel()} · 15m HA · 5m VWAP · EMA9≥20 · 관찰용`; }
+function scalpSubText(txt){ const el = document.getElementById("scalpSub"); if(el) el.textContent = txt; }
+function scalpWarned(code){ const w = warnOf(code); return !!(w && (w.level === "danger" || w.level === "warn")); }
+/* 대상: 현재 시장 티커(스테이블·경고 종목 제외) → state.scan의 A/B그룹 우선 + 24h 거래대금 상위 보조, 최대 22종 */
+function scalpPickTargets(ticks){
+  const pool = (ticks || []).filter(t => /^[A-Z0-9]+USDT$/.test(t.symbol) && !STABLES.has(t.symbol) && +t.qv >= SCALP_MIN_QV && !scalpWarned(t.symbol));
+  const bySym = {};
+  pool.forEach(t => { bySym[t.symbol] = t; });
+  const out = [], seen = new Set();
+  const push = t => { if (!t || seen.has(t.symbol) || scalpWarned(t.symbol)) return; seen.add(t.symbol); out.push(t); };
+  if (state.scan && Array.isArray(state.scan.items)){
+    state.scan.items.filter(x => x.grp === "A" || x.grp === "B")
+      .sort((a,b) => ({A:0,B:1}[a.grp] - {A:0,B:1}[b.grp]) || (b.vr - a.vr))
+      .forEach(x => { if (out.length < SCALP_MAX_SCAN) push(bySym[x.code]); });
+  }
+  pool.slice().sort((a,b) => b.qv - a.qv).forEach(t => { if (out.length < SCALP_MAX_SCAN) push(t); });
+  return out;
+}
+/* 종목 1종 평가: action.md 4.5 기준 그대로. 부합하지 않으면 null */
+function scalpEvalOf(t, k1h, k15, k5m){
+  const c1 = (k1h || []).map(x => x.c);
+  if (c1.length < 20) return null;
+  const r1v = rsi(c1, 14).pop();
+  if (r1v == null || !isFinite(r1v) || r1v >= 75) return null;        /* 1시간봉 RSI14 ≥ 75 과열 제외 */
+  const c15 = (k15 || []).filter(x => !x.open);
+  if (c15.length < 3) return null;
+  const ha = heikinAshi(c15), hLast = ha[ha.length-1], hPrev = ha[ha.length-2];
+  if (!(hLast.c > hLast.o)) return null;                              /* 완료 15분봉 HA 양봉만 */
+  const haKind = hPrev.c < hPrev.o ? "flip" : "bull";                 /* 음→양 전환 또는 양봉 */
+  const c5 = (k5m || []).filter(x => !x.open);
+  const n = c5.length;
+  if (n < 30) return null;
+  const cs = c5.map(x => x.c), last = c5[n-1], close = last.c;
+  const vw = vwapCalc(c5, "5m"), vwLast = vw[n-1];
+  if (vwLast == null || !(close > vwLast)) return null;               /* ① 종가 > 당일 UTC VWAP */
+  const vwapDev = (close / vwLast - 1) * 100;
+  const e9 = ema(cs, 9), e20 = ema(cs, 20), e9Last = e9[e9.length-1], e20Last = e20[e20.length-1];
+  if (!(e9Last >= e20Last)) return null;                              /* ② EMA9 ≥ EMA20 */
+  const rr = rsi(cs, 14), r5 = rr[rr.length-1];
+  const div = rsiDivergences(c5, rr);
+  const divBull = div.pairs.some(p => p.type === "bull" && p.i2 >= n - 1 - SCALP_DIV_RECENT);
+  const rsiBand = r5 != null && r5 >= 45 && r5 <= 70;
+  if (!rsiBand && !divBull) return null;                              /* ③ RSI 45~70 또는 최근 상승 다이버전스 */
+  const v3 = (c5[n-1].v + c5[n-2].v + c5[n-3].v) / 3;
+  const prevSlice = c5.slice(Math.max(0, n-23), n-3);
+  const vPrev = prevSlice.reduce((a,b) => a + b.v, 0) / Math.max(1, prevSlice.length);
+  const volRatio = vPrev > 0 ? v3 / vPrev : 0;
+  const prevLow = c5[n-2].l;
+  const lowDefended = last.c >= prevLow || last.l >= prevLow;         /* 직전 5분봉 저점 방어 */
+  if (!(volRatio >= 1 || lowDefended)) return null;                   /* ④ 거래량 동반 또는 직전 저점 방어 */
+  let score = 0;
+  score += haKind === "flip" ? 2 : 1;
+  score += vwapDev >= 2 ? -1 : 1;
+  score += e9Last > e20Last ? 1 : 0;
+  score += divBull ? 1 : (r5 <= 60 ? 1 : 0);
+  score += volRatio >= 1.5 ? 2 : (volRatio >= 1 ? 1 : 0);
+  score += lowDefended ? 1 : 0;
+  if (r1v >= 65) score -= 1;
+  return {code:t.symbol, name:t.symbol.replace("USDT",""), price:+t.last, pct24:+t.pct, qv:+t.qv/1e6,
+    r1h:r1v, haKind, vwapDev, rsi:r5, divBull, volRatio, lastLow:last.l, prevLow, lowDefended,
+    e9:e9Last, e20:e20Last, score};
+}
+function scalpProgress(total, done){
+  scalpSubText(`${scalpVenueLabel()} · 스캔 중… ${done}/${total}`);
+  const el = document.getElementById("scalpList");
+  if (el && !state.scalp) el.innerHTML = `<div class="sub" style="padding:8px 2px">5분봉 단타 후보 스캔 중… ${done}/${total}</div>`;
+}
+async function loadScalpCandidates(force){
+  if (state.scalpScanning) return;
+  state.scalpScanning = true;
+  const gen = marketGen;
+  const btn = document.getElementById("scalpRefresh");
+  if (btn){ btn.disabled = true; btn.textContent = "스캔중…"; }
+  let failed = 0;
+  try{
+    const ticks = await getMarketTickers(!!force);
+    if (gen !== marketGen) return;
+    let bgMap = null;
+    if (isBitget()) bgMap = state.bgTickers ? state.bgTickers.data : null;
+    else bgMap = await getBitgetTickersSafe(false);
+    if (gen !== marketGen) return;
+    const targets = scalpPickTargets(ticks);
+    if (!targets.length){
+      state.scalp = {items:[], matched:0, total:0, failed:0, at:new Date()};
+      renderScalp();
+      return;
+    }
+    const batchSize = isBitget() ? 4 : 6;
+    const total = targets.length, found = [];
+    scalpProgress(total, 0);
+    for (let i = 0; i < total; i += batchSize){
+      if (gen !== marketGen) return;
+      const batch = targets.slice(i, i + batchSize);
+      const res = await Promise.all(batch.map(async t => {
+        try{
+          const kl = await Promise.all([ getKlines(t.symbol, "1h", 30), getKlines(t.symbol, "15m", 30), getKlines(t.symbol, "5m", 100) ]);
+          const r = scalpEvalOf(t, kl[0], kl[1], kl[2]);
+          if (!r) return null;
+          const bgT = bgMap ? bgMap[t.symbol] : null;
+          r.bgListed = isBitget() ? true : (bgMap ? !!bgT : null);      /* null=비트겟 목록 확인 불가 */
+          r.bgFunding = bgT ? bgT.funding : null;
+          r.bgOiUsd = (bgT && bgT.oi && bgT.last) ? bgT.oi * bgT.last : null;
+          return r;
+        }catch(e){ failed++; return null; }
+      }));
+      if (gen !== marketGen) return;
+      res.forEach(x => { if (x) found.push(x); });
+      scalpProgress(total, Math.min(total, i + batchSize));
+    }
+    found.sort((a,b) => (b.score - a.score) || (b.qv - a.qv));
+    state.scalp = {items:found.slice(0, SCALP_MAX_SHOW), matched:found.length, total, failed, at:new Date()};
+    renderScalp();
+  }catch(e){
+    if (gen !== marketGen) return;
+    if (!state.scalp){
+      scalpSubText("5분봉 단타 후보를 불러오지 못했어요 · 잠시 후 ‘새로고침’을 다시 눌러 주세요");
+      const el = document.getElementById("scalpList");
+      if (el) el.innerHTML = `<div class="sub" style="padding:8px 2px">불러오지 못했어요.</div>`;
+    }
+  }finally{
+    if (gen === marketGen){
+      state.scalpScanning = false;
+      if (btn){ btn.disabled = false; btn.textContent = "새로고침"; }
+      if (state.scalp) renderScalp();
+    }
+  }
+}
+function renderScalp(){
+  const s = state.scalp; if (!s) return;
+  const p = x => String(x).padStart(2, "0");
+  const asOf = document.getElementById("scalpAsOf");
+  if (asOf) asOf.textContent = `${p(s.at.getHours())}:${p(s.at.getMinutes())} 갱신`;
+  if (!state.scalpScanning) scalpSubText(scalpSubDefault());
+  const el = document.getElementById("scalpList"); if (!el) return;
+  if (!s.items.length){
+    el.innerHTML = `<div class="sub" style="padding:10px 4px">${s.total ? "현재 조건 부합 없음 (관망)" : "스캔할 종목이 없어요."}</div>`;
+    return;
+  }
+  const head = `<div class="sub" style="padding:2px 2px 4px">스캔 ${s.total}종${s.failed ? ` · 실패 ${s.failed}` : ""} · 조건 부합 ${s.matched}종 중 상위 ${s.items.length}종</div>`;
+  el.innerHTML = head + s.items.map(r => {
+    const haBadge = r.haKind === "flip"
+      ? `<span class="badge badge-green" style="padding:1px 6px;font-size:10px">15m HA 음→양</span>`
+      : `<span class="badge badge-green" style="padding:1px 6px;font-size:10px">15m HA 양봉</span>`;
+    const divBadge = r.divBull ? `<span class="badge badge-blue" style="padding:1px 6px;font-size:10px">상승 DIV</span>` : "";
+    const warnVwap = r.vwapDev >= 2;
+    const bgTxt = r.bgListed === null
+      ? `<span class="fund-pill f-off">비트겟 선물 확인 불가</span>`
+      : (!r.bgListed
+        ? `<span class="fund-pill f-off">비트겟 선물 미상장</span>`
+        : (() => { const ft = fundingTone(r.bgFunding); return `<span class="sub" style="font-size:10.5px">비트겟 선물</span><span class="fund-pill ${ft.cls}" title="${escHtml(ft.title)}">${isBitget() ? "펀딩비" : "펀딩"} ${fmtFunding(r.bgFunding)}${ft.tag ? ` <small>${ft.tag}</small>` : ""}</span><span class="fund-pill f-norm">OI ${r.bgOiUsd ? fmtUsdBig(r.bgOiUsd) : "-"}</span>`; })());
+    return `<div class="scan-item scalp-item ${r.code === state.code ? "active" : ""}" data-code="${escHtml(r.code)}">
+      <div style="min-width:0;flex:1">
+        <div class="row" style="gap:5px;flex-wrap:wrap">
+          <span style="font-size:14px;font-weight:800">${escHtml(r.name)}</span>${haBadge}${divBadge}
+          <span class="mono" style="font-size:12.5px;font-weight:800">${fmtP(r.price)}</span>
+          <span class="mono ${r.pct24 >= 0 ? "up" : "dn"}" style="font-size:12px;font-weight:700">${fmtPct(r.pct24)}</span>
+        </div>
+        <div class="scalp-meta">
+          <span class="scalp-kv"><span class="k">VWAP</span><span class="v ${warnVwap ? "scalp-warn" : ""}">${r.vwapDev >= 0 ? "+" : ""}${r.vwapDev.toFixed(2)}%</span>${warnVwap ? `<span class="scalp-warn-tag">이격 주의</span>` : ""}</span>
+          <span class="scalp-kv"><span class="k">RSI</span><span class="v">${r.rsi == null ? "-" : r.rsi.toFixed(1)}</span></span>
+          <span class="scalp-kv"><span class="k">거래량</span><span class="v">${r.volRatio.toFixed(2)}배</span></span>
+          <span class="scalp-kv"><span class="k">직전 저점</span><span class="v">${fmtP(r.lastLow)}</span></span>
+        </div>
+        <div class="row" style="gap:4px;flex-wrap:wrap;margin-top:5px">${bgTxt}</div>
+      </div>
+      <span class="sub" style="flex:0 0 auto;font-size:16px;line-height:1">›</span>
+    </div>`;
+  }).join("");
+  el.querySelectorAll(".scan-item").forEach(it => it.onclick = () => {
+    const cw = document.getElementById("chartWrap");
+    openCoinIv(it.dataset.code, "5m", cw ? cw.closest(".card") : null);
+  });
+}
+
 document.getElementById("scanBtn").onclick = ()=>runScan();
 document.getElementById("highScanBtn").onclick = ()=>runHighScan();
 document.querySelectorAll("#highFilter button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#highFilter button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.highFilter=b.dataset.hf;renderHigh();});
@@ -2770,6 +2979,7 @@ document.querySelectorAll("#scanFilter button").forEach(b=>b.onclick=()=>{docume
 document.querySelectorAll("#moverFilter button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#moverFilter button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.moverFilter=b.dataset.mf;renderMovers();});
 document.getElementById("moverRefresh").onclick = ()=>loadMovers(false, true);
 document.getElementById("haFlipRefresh").onclick = ()=>loadHaFlip(true);
+document.getElementById("scalpRefresh").onclick = ()=>loadScalpCandidates(true);
 setInterval(()=>{ if(document.hidden) return; loadMovers(true); }, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && state.movers && Date.now()-state.movers.at.getTime()>=60000) loadMovers(true); });
 /* ── 거래소 전환: 바이낸스 현물 ↔ 비트겟 선물 ── */
@@ -2777,14 +2987,15 @@ function clearMarketCaches(){
   state.tickers = null; tickersPromise = null;
   state.bgTickers = null; state.bgTickerErr = false; bgTickersPromise = null;
   state.dailyCache = {}; for (const k in dailyInflight) delete dailyInflight[k];
-  state.scan = null; state.movers = null; state.high = null; state.haFlip = null;
+  state.scan = null; state.movers = null; state.high = null; state.haFlip = null; state.scalp = null;
   state.harmCache = null; state.ls = undefined; state.lsCode = null; state.coinFunding = null;
   for (const k in lsCache) delete lsCache[k];
   lsReqSeq++;
-  state.scanning = false; state.haScanning = false; state.highScanning = false;
+  state.scanning = false; state.haScanning = false; state.highScanning = false; state.scalpScanning = false;
   const sb = document.getElementById("scanBtn"); if (sb){ sb.disabled = false; sb.textContent = "지금 스캔"; }
   const hb = document.getElementById("highScanBtn"); if (hb){ hb.disabled = false; hb.textContent = "지금 스캔"; }
   const hf = document.getElementById("haFlipRefresh"); if (hf){ hf.disabled = false; hf.textContent = "새로고침"; }
+  const sc = document.getElementById("scalpRefresh"); if (sc){ sc.disabled = false; sc.textContent = "새로고침"; }
 }
 async function setMarket(m){
   m = (m === "bitget") ? "bitget" : "binance";
@@ -2825,6 +3036,7 @@ async function setMarket(m){
   if (notice) showNotice(notice);   /* loadCoin 시작 시 지우는 오류문구 뒤에 안내를 띄움 */
   loadMovers(false, true);
   loadHaFlip(true);
+  loadScalpCandidates(true);
   runHighScan(false, true);
   runScan(true);
   if (m !== "bitget") refreshBgLine();
@@ -2851,6 +3063,7 @@ async function refreshAll(){
       loadCoin(state.code),
       loadMovers(false, true),
       (async ()=>{ await waitIdle(()=>state.haScanning); await loadHaFlip(true); })(),
+      (async ()=>{ await waitIdle(()=>state.scalpScanning); await loadScalpCandidates(true); })(),
       (async ()=>{ for(let k=0;k<3;k++){ await waitIdle(()=>state.highScanning); const prev = state.high; await runHighScan(false, true); if(state.high !== prev) return; } })(),
       (async ()=>{ if(!state.scan) return; for(let k=0;k<3;k++){ await waitIdle(()=>state.scanning); const prev = state.scan; await runScan(true); if(state.scan !== prev) return; } })(),
     ]);
@@ -2932,7 +3145,7 @@ renderFavList();
 loadSmaBadges();
 loadFng();
 loadCmc();
-loadWarnings();
+loadWarnings().then(()=>loadScalpCandidates(true));
 loadMovers();
 if (isBitget()){
   getBitgetTickers().then(map=>{ const first = map["HOMEUSDT"] ? "HOMEUSDT" : (map["BTCUSDT"] ? "BTCUSDT" : Object.keys(map)[0]); loadCoin(first); })
