@@ -909,9 +909,9 @@ function paintScenarioArrow(ctx, x0, y0, x1, y1, col, F){
   ctx.restore();
 }
 function renderHarmBanner(mode, m){
-  const pfx = mode === "fs" ? "fs" : "";
-  const bn = document.getElementById(pfx + "HarmBanner");
-  const ub = document.getElementById(pfx + "UtBadge");
+  const isFs = mode === "fs";
+  const bn = document.getElementById(isFs ? "fsHarmBanner" : "harmBanner");
+  const ub = document.getElementById(isFs ? "fsUtBadge" : "utBadge");
   if (!bn) return;
   if (ub) {
     if (!state.ut) { ub.style.display = "none"; }
