@@ -1463,7 +1463,8 @@ function paintChart(m, cfg){
   const pushTag = (y, text, bg, fg) => { if (!isFinite(y) || y < pT - 2 || y > H - pB + 2) return; tags.push({y, text, bg, fg}); };
   const gridFont = `${(9.5*F).toFixed(1)}px ui-monospace,monospace`;
   ctx.strokeStyle="#192232"; ctx.lineWidth=1;
-  for(let g=0;g<=4;g++){const gy=pT+ch*g/4; ctx.beginPath();ctx.moveTo(pL,gy);ctx.lineTo(W-pR,gy);ctx.stroke(); ctx.fillStyle="#6e809a";ctx.font=gridFont;ctx.fillText(fmtP(hi-rng*g/4).replace("$",""),W-pR+4,gy+3);}
+  const gridLabels = [];
+  for(let g=0;g<=4;g++){const gy=pT+ch*g/4; ctx.beginPath();ctx.moveTo(pL,gy);ctx.lineTo(W-pR,gy);ctx.stroke(); gridLabels.push({gy, text: fmtP(hi-rng*g/4).replace("$","")});}
   const manualStopLbl = harmInView ? "매매손절" : "손절";
   [[state.coin.ch90,"#d8a94c","전고"],[state.coin.buy1,"#22c55e","1차"],[state.coin.stop,"#f43f5e",manualStopLbl]].forEach(([p,col,lbl])=>{
     const y=yOf(p); if(y<pT||y>H-pB) return;
@@ -1693,6 +1694,12 @@ function paintChart(m, cfg){
     if (nT > 1 && tags[0].ty < topT + tagHt/2 - 0.5) {
       tags.forEach((t,k)=>{ t.ty = topT + tagHt/2 + spanT*k/(nT-1); });
     }
+    ctx.fillStyle="#6e809a"; ctx.font=gridFont;
+    gridLabels.forEach(gl=>{
+      let hit = false;
+      for (const t of tags) { if (Math.abs(gl.gy - t.ty) < tagHt/2 + 6*F) { hit = true; break; } }
+      if (!hit) ctx.fillText(gl.text, W-pR+4, gl.gy+3);
+    });
     const baseF = 9*F, maxW = pR - 1;
     tags.forEach(t=>{
       ctx.font = `bold ${baseF.toFixed(1)}px ui-monospace,monospace`;
@@ -1709,6 +1716,9 @@ function paintChart(m, cfg){
       ctx.fillStyle = t.fg;
       ctx.fillText(t.text, x0 + 3*F, t.ty + 3.2*F);
     });
+  } else {
+    ctx.fillStyle="#6e809a"; ctx.font=gridFont;
+    gridLabels.forEach(gl=>ctx.fillText(gl.text, W-pR+4, gl.gy+3));
   }
   if (cfg.cross) {
     const ci = Math.max(0, Math.min(view.length-1, cfg.cross.idx)), cx = xOf(ci);
