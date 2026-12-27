@@ -197,6 +197,8 @@ html.fs-open,body.fs-open{overflow:hidden!important;overscroll-behavior:none;tou
 .hb-banner.bull{background:linear-gradient(180deg,#fbbf24,#f59e0b);border-color:#f59e0b;color:#1c1204}
 .hb-banner.bear{background:linear-gradient(180deg,#8b5cf6,#7c3aed);border-color:#8b5cf6;color:#ffffff}
 .hb-banner.none{font-weight:600;color:var(--muted);background:var(--surface2)}
+.hb-banner.fit-s{font-size:10.4px;padding:6px 6px;letter-spacing:-.15px}
+.hb-banner.fit-xs{font-size:9.6px;padding:6px 5px;letter-spacing:-.25px}
 .hb-ut{flex:0 0 auto;display:flex;align-items:center;padding:6px 8px;border-radius:10px;font-size:11px;font-weight:800;white-space:nowrap;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
 .hb-ut.on{border-color:rgba(96,165,250,.75);background:rgba(56,189,248,.2);color:#93c5fd}
 .hb-ut.off{opacity:.55}
@@ -927,6 +929,9 @@ function renderHarmBanner(mode, m){
   if (!h) { bn.className = "hb-banner none"; bn.textContent = "하모닉 패턴 없음"; return; }
   bn.className = "hb-banner " + (h.bull ? "bull" : "bear");
   bn.textContent = `${h.bull ? "▲" : "▼"} ${h.name} ${h.date} · ${h.przState} · ${h.wave} · ${h.score}점`;
+  /* 390px 폭에서 점수까지 다 보이도록 안 맞으면 글자를 단계적으로 줄임 */
+  if (bn.scrollWidth > bn.clientWidth + 1) bn.classList.add("fit-s");
+  if (bn.scrollWidth > bn.clientWidth + 1) bn.classList.add("fit-xs");
 }
 
 async function getKlines(sym, iv, lim){
