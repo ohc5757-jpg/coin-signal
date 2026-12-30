@@ -173,6 +173,12 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
 .tf-btn.active { background: var(--key); color: var(--on-key); }
 .tf-btn.active-ha { background: #6366F1; color: #fff; }
 .tf-btn.active-div { background: #0D9488; color: #fff; }
+.tf-btn.active-vol { background: #B45309; color: #fff; }
+.tf-btn.active-vwap { background: #C2410C; color: #fff; }
+.tf-btn.active-atr { background: #6D28D9; color: #fff; }
+.ind-strip { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; margin-bottom: 10px; }
+.ind-strip::-webkit-scrollbar { display: none; }
+#indStrip .tf-btn { padding: 0 9px; font-size: 11.5px; }
 .chart-tools { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
 .tool-btn {
   appearance: none; border: 0; background: var(--fill); color: var(--text);
@@ -205,6 +211,21 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
 .chart-legend {
   margin-top: 8px; display: flex; flex-wrap: wrap; justify-content: space-between;
   align-items: center; gap: 8px; font-size: 12px; color: var(--quiet);
+}
+.ind-readout { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; font-weight: 700; color: var(--quiet); line-height: 1.35; font-variant-numeric: tabular-nums; }
+.ind-readout:empty { display: none; }
+.ind-item { display: inline-flex; align-items: center; white-space: nowrap; }
+.ind-sep { width: 1px; height: 10px; background: var(--chart-grid); flex-shrink: 0; }
+.ind-vol { color: var(--text); }
+.ind-hot { background: var(--pick-bg); color: var(--pick); padding: 1px 6px; border-radius: 999px; }
+.ind-vwap-up { color: var(--chart-bull); }
+.ind-vwap-dn { color: var(--chart-bear); }
+.ind-atr { color: var(--text); }
+.ind-sl-long { color: #0D9488; }
+.ind-sl-short { color: #E11D48; }
+@media (prefers-color-scheme: dark) {
+  .ind-sl-long { color: #2DD4BF; }
+  .ind-sl-short { color: #FB7185; }
 }
 .leg-dots { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .dot-i { display: inline-flex; align-items: center; gap: 4px; }
@@ -291,6 +312,11 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
 .tag-wick { background: var(--pick-bg); color: var(--pick); }
 .tag-div-bull { background: var(--div-bg); color: var(--div-bull); }
 .tag-div-bear { background: var(--div-bear-bg); color: var(--div-bear); }
+.tag-vol { background: rgba(8, 145, 178, 0.14); color: #0E7490; }
+.tag-vol-hot { background: var(--pick-solid); color: var(--on-pick); }
+@media (prefers-color-scheme: dark) {
+  .tag-vol { background: rgba(34, 211, 238, 0.16); color: #22D3EE; }
+}
 .tf-row { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .meta-line { margin-top: 4px; font-size: 12px; color: var(--quiet); display: flex; flex-wrap: wrap; gap: 4px 8px; }
 .row-right { text-align: right; flex-shrink: 0; }
@@ -394,12 +420,17 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
         <button type="button" class="tf-btn" data-tf="1M">월봉</button>
       </div>
       <div class="chart-tools">
-        <button type="button" class="tf-btn" id="haToggleBtn">HA</button>
-        <button type="button" class="tf-btn active-div" id="divToggleBtn">다이버 ON</button>
         <button type="button" class="tool-btn" id="zoomOutBtn" aria-label="축소">－</button>
         <button type="button" class="tool-btn" id="zoomInBtn" aria-label="확대">＋</button>
         <button type="button" class="tool-btn" id="resetViewBtn" aria-label="초기화">↺</button>
       </div>
+    </div>
+    <div class="ind-strip" id="indStrip" aria-label="차트 지표 토글">
+      <button type="button" class="tf-btn" id="haToggleBtn">HA</button>
+      <button type="button" class="tf-btn active-div" id="divToggleBtn">다이버 ON</button>
+      <button type="button" class="tf-btn active-vol" id="volToggleBtn">거래량 ON</button>
+      <button type="button" class="tf-btn active-vwap" id="vwapToggleBtn">VWAP ON</button>
+      <button type="button" class="tf-btn active-atr" id="atrToggleBtn">ATR ON</button>
     </div>
 
     <div class="canvas-box" id="canvasBox">
@@ -413,9 +444,11 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
         <span class="dot-i"><span class="sw" style="background:#9AA0A8"></span>BB 중심</span>
         <span class="dot-i"><span class="sw" style="background:#F59E0B"></span>EMA20</span>
         <span class="dot-i"><span class="sw" style="background:#A855F7"></span>EMA60</span>
+        <span class="dot-i"><span class="sw" style="background:#F97316"></span>VWAP(점선)</span>
       </div>
       <span id="chartTrendInfo"></span>
     </div>
+    <div class="ind-readout" id="indReadout"></div>
   </section>
 
   <section class="card" aria-label="요약">
@@ -469,6 +502,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     <b>⭐ 실전 추천</b>: 상단 터치 + 15m▼(순방향) + 윗꼬리 50%+ (윗꼬리 = (고가−max(시가,종가)) ÷ (고가−저가)). 모바일 알람은 아이폰 화면/앱이 열려 있을 때 소리·배너가 울려요.<br>
     <b>다이버전스</b>: RSI(14) 일반 다이버전스(피벗 좌우 2봉, 피벗 거리 5~40봉, 최근 8봉 내) — ↗ 상승다이버 = 저점 낮아지고 RSI 상승, ↘ 하락다이버 = 고점 높아지고 RSI 하락. 차트의 다이버 버튼으로 선 표시를 끌 수 있어요.<br>
     추세 배지는 각 타임프레임의 EMA20 vs EMA60 기준입니다(`1W` · `1D` · `4h` · `1h` · `15m`). 순방향은 15분봉 추세 기준.<br>
+    <b>지표</b>: 거래량(20MA 선 · 2배 이상 급증 봉 강조) · VWAP(장중 UTC 00:00 리셋, 일/주/월 20봉 롤링) · ATR(14) 1.5배 손절 참고. 차트 위 토글로 켜고 끌 수 있어요.<br>
     데이터는 비트겟 공개 API에서 브라우저가 직접 불러오며, 연속·중복 기록은 이 기기에 저장됩니다.
   </p>
 </div>
@@ -521,7 +555,10 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     LAST_SCAN: 'bb15m_last_scan_v1',
     ALARM: 'bb15m_alarm',
     LAST_ALERT: 'bb15m_last_alert_ts',
-    DIV: 'bb15m_div_mode'
+    DIV: 'bb15m_div_mode',
+    VOL: 'bb15m_show_vol',
+    VWAP: 'bb15m_show_vwap',
+    ATR: 'bb15m_show_atr'
   };
   const STOCK_ETF_METALS = new Set([
     'AAPLUSDT', 'AMZNUSDT', 'AMDUSDT', 'AVGOUSDT', 'BMNRUSDT', 'BZUSDT',
@@ -562,6 +599,9 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
   let trendCache = {};
   let alarmOn = lsGet(LS.ALARM) === '1';
   let divMode = lsGet(LS.DIV) !== '0';
+  let showVol = lsGet(LS.VOL) !== '0';
+  let showVwap = lsGet(LS.VWAP) !== '0';
+  let showAtr = lsGet(LS.ATR) !== '0';
   let lastAlertedTs = parseInt(lsGet(LS.LAST_ALERT) || '0', 10) || 0;
   let audioCtx = null;
   let toastTimer = null;
@@ -741,6 +781,102 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       ha.push({ ts: b.ts, o: ho, h: hh, l: hl, c: hc, v: b.v });
     }
     return ha;
+  }
+  // ===== 거래량 20MA · 직전 20봉 대비 비율 =====
+  function calcVolInfo(bars) {
+    const n = bars.length;
+    const prefix = new Array(n + 1);
+    prefix[0] = 0;
+    for (let i = 0; i < n; i++) {
+      const v = bars[i].v > 0 ? bars[i].v : 0;
+      prefix[i + 1] = prefix[i] + v;
+    }
+    const ma = new Array(n);
+    const prevAvg = new Array(n);
+    const ratio = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 19);
+      ma[i] = (prefix[i + 1] - prefix[a]) / (i - a + 1);
+      if (i === 0) {
+        prevAvg[i] = null;
+        ratio[i] = null;
+      } else {
+        const pa = Math.max(0, i - 20);
+        const pavg = (prefix[i] - prefix[pa]) / (i - pa);
+        prevAvg[i] = pavg;
+        const v = bars[i].v > 0 ? bars[i].v : 0;
+        ratio[i] = pavg > 0 ? v / pavg : null;
+      }
+    }
+    return { ma: ma, prevAvg: prevAvg, ratio: ratio };
+  }
+  // ===== VWAP: 장중(1m~4h) UTC 00:00 리셋, 일/주/월은 20봉 롤링 =====
+  function calcVWAPSeries(bars, tf) {
+    const n = bars.length;
+    const out = new Array(n);
+    const intraday = tf !== '1d' && tf !== '1w' && tf !== '1M';
+    if (intraday) {
+      let cumPV = 0;
+      let cumV = 0;
+      let dayKey = -1;
+      for (let i = 0; i < n; i++) {
+        const b = bars[i];
+        const dk = Math.floor(b.ts / 86400000);
+        if (dk !== dayKey) { dayKey = dk; cumPV = 0; cumV = 0; }
+        const tp = (b.h + b.l + b.c) / 3;
+        const v = b.v > 0 ? b.v : 0;
+        cumPV += tp * v;
+        cumV += v;
+        out[i] = cumV > 0 ? cumPV / cumV : null;
+      }
+      return out;
+    }
+    let pv = 0;
+    let vv = 0;
+    let tpSum = 0;
+    for (let i = 0; i < n; i++) {
+      const b = bars[i];
+      const tp = (b.h + b.l + b.c) / 3;
+      const v = b.v > 0 ? b.v : 0;
+      pv += tp * v;
+      vv += v;
+      tpSum += tp;
+      if (i >= 20) {
+        const ob = bars[i - 20];
+        const otp = (ob.h + ob.l + ob.c) / 3;
+        const ov = ob.v > 0 ? ob.v : 0;
+        pv -= otp * ov;
+        vv -= ov;
+        tpSum -= otp;
+      }
+      const cnt = Math.min(i + 1, 20);
+      out[i] = vv > 0 ? pv / vv : tpSum / cnt;
+    }
+    return out;
+  }
+  // ===== ATR(14, Wilder) =====
+  function calcATRSeries(bars, period) {
+    const p = period || 14;
+    const n = bars.length;
+    const out = new Array(n);
+    for (let i = 0; i < n; i++) out[i] = null;
+    if (n <= p) return out;
+    let sum = 0;
+    for (let i = 1; i <= p; i++) {
+      const b = bars[i];
+      const pc = bars[i - 1].c;
+      sum += Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc));
+    }
+    let atr = sum / p;
+    out[p] = atr;
+    for (let i = p + 1; i < n; i++) {
+      const b = bars[i];
+      const pc = bars[i - 1].c;
+      const tr = Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc));
+      atr = (atr * (p - 1) + tr) / p;
+      out[i] = atr;
+    }
+    return out;
   }
   // ===== RSI(14, Wilder) · 다이버전스 =====
   function calcRSI(closes, period) {
@@ -1005,6 +1141,15 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
         const qvM = roundTo(c.qv / 1e6, 2);
         const chg24 = roundTo(c.chg24, 2);
         const fund = roundTo(c.fund, 4);
+        // 거래량 비율 = 마감봉 거래량 ÷ 직전 20봉 평균 (추가 API 호출 없음)
+        let vPrevSum = 0;
+        let vPrevN = 0;
+        for (let k = Math.max(0, closed.length - 21); k <= closed.length - 2; k++) {
+          vPrevSum += closed[k].v > 0 ? closed[k].v : 0;
+          vPrevN++;
+        }
+        const vPrevAvg = vPrevN > 0 ? vPrevSum / vPrevN : 0;
+        const volRatio = vPrevAvg > 0 ? roundTo(lastR.v / vPrevAvg, 2) : null;
         const entries = [];
         if (touchUp) {
           entries.push({
@@ -1013,6 +1158,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
             align: trend === 'down' ? 'forward' : 'reverse',
             trend: trend, width: widthPct, close: cl, band: up, touch_price: h,
             wick_pct: roundTo(upWickPct, 1),
+            vol_ratio: volRatio,
             div_bull: divBull, div_bear: divBear,
             qv_m: qvM, chg24: chg24, fund: fund, is_crypto: isCrypto,
             url: 'https://www.bitget.com/futures/usdt/' + sym
@@ -1025,6 +1171,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
             align: trend === 'up' ? 'forward' : 'reverse',
             trend: trend, width: widthPct, close: cl, band: lo, touch_price: l,
             wick_pct: roundTo(loWickPct, 1),
+            vol_ratio: volRatio,
             div_bull: divBull, div_bear: divBear,
             qv_m: qvM, chg24: chg24, fund: fund, is_crypto: isCrypto,
             url: 'https://www.bitget.com/futures/usdt/' + sym
@@ -1286,6 +1433,10 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
         ? `<span class="tag tag-wick">하단꼬리 ${wickInt}%</span>`
         : (wickPct >= 50 ? `<span class="tag tag-wick">꼬리 ${wickInt}%</span>` : ''));
     const wickMeta = (isPick || wickPct >= 50) ? '' : `<span>꼬리 ${wickInt}%</span>`;
+    const volRatio = typeof item.vol_ratio === 'number' ? item.vol_ratio : 0;
+    const volTag = volRatio >= 1.5
+      ? `<span class="tag ${volRatio >= 2.0 ? 'tag-vol-hot' : 'tag-vol'}">거래량 ${volRatio.toFixed(1)}×</span>`
+      : '';
     const divBull = item.div_bull || null;
     const divBear = item.div_bear || null;
     const divTag =
@@ -1315,7 +1466,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       <div class="row-left">
         <div class="sym-line">
           <span class="sym">${symEsc.replace(/USDT$/, '')}</span>
-          ${wickTag}${sideTag}${alignTag}${divTag}${stkTag}${flipTag}
+          ${wickTag}${sideTag}${alignTag}${volTag}${divTag}${stkTag}${flipTag}
         </div>
         <div class="tf-row">
           ${tfBadge('1W', item.trend_1w)}${tfBadge('1D', item.trend_1d)}${tfBadge('4h', item.trend_4h)}${tfBadge('1h', item.trend_1h)}${tfBadge('15m', item.trend)}
@@ -1386,6 +1537,15 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     const divBtn = $('divToggleBtn');
     divBtn.className = divMode ? 'tf-btn active-div' : 'tf-btn';
     divBtn.textContent = divMode ? '다이버 ON' : '다이버';
+    const volBtn = $('volToggleBtn');
+    volBtn.className = showVol ? 'tf-btn active-vol' : 'tf-btn';
+    volBtn.textContent = showVol ? '거래량 ON' : '거래량';
+    const vwapBtn = $('vwapToggleBtn');
+    vwapBtn.className = showVwap ? 'tf-btn active-vwap' : 'tf-btn';
+    vwapBtn.textContent = showVwap ? 'VWAP ON' : 'VWAP';
+    const atrBtn = $('atrToggleBtn');
+    atrBtn.className = showAtr ? 'tf-btn active-atr' : 'tf-btn';
+    atrBtn.textContent = showAtr ? 'ATR ON' : 'ATR';
     $('cryptoOnlyBtn').className = cryptoOnly ? 'chip active' : 'chip';
     $('sortSelect').value = sortBy;
   }
@@ -1431,9 +1591,21 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     const cBear = cs.getPropertyValue('--chart-bear').trim() || '#ef5350';
 
     const padL = 8, padR = 60, padT = 22, padB = 22;
-    const volH = Math.round((H - padT - padB) * 0.17);
-    const pH = H - padT - padB - volH - 8;
+    const volH = showVol ? Math.round((H - padT - padB) * 0.18) : 0;
+    const volGap = showVol ? 8 : 0;
+    const pH = H - padT - padB - volH - volGap;
     const plotW = W - padL - padR;
+
+    // 지표: VWAP · ATR(14) · 거래량 20MA/급증 비율 (전체 시리즈 기준 계산 후 화면 구간만 잘라 그린다)
+    const cpBars = cp.bars;
+    const fullN = cpBars.length;
+    const vwapAll = showVwap ? calcVWAPSeries(cpBars, cp.tf) : null;
+    const atrAll = showAtr ? calcATRSeries(cpBars, 14) : null;
+    const volAll = showVol ? calcVolInfo(cpBars) : null;
+    const vwap = vwapAll ? vwapAll.slice(start, end) : null;
+    const volMa = volAll ? volAll.ma.slice(start, end) : null;
+    const volPrev = volAll ? volAll.prevAvg.slice(start, end) : null;
+    const atrLastVal = atrAll ? atrAll[fullN - 1] : null;
 
     let minP = Infinity, maxP = -Infinity, maxV = 0;
     for (let i = 0; i < n; i++) {
@@ -1443,6 +1615,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       if (bbUp[i] != null) maxP = Math.max(maxP, bbUp[i]);
       if (e20[i] != null) { minP = Math.min(minP, e20[i]); maxP = Math.max(maxP, e20[i]); }
       if (e60[i] != null) { minP = Math.min(minP, e60[i]); maxP = Math.max(maxP, e60[i]); }
+      if (vwap && vwap[i] != null) { minP = Math.min(minP, vwap[i]); maxP = Math.max(maxP, vwap[i]); }
       maxV = Math.max(maxV, bars[i].v);
     }
     const span = (maxP - minP) || (maxP * 0.01) || 1;
@@ -1465,6 +1638,35 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       ctx.lineTo(W - padR, y);
       ctx.stroke();
       ctx.fillText(fmtPrice(p), W - padR + 5, y + 4);
+    }
+
+    // ATR(14) 1.5배 손절 참고선 (최신 봉이 보일 때만, 가격 패널 안에 은은하게)
+    const liveActive = (liveSymbol === cp.symbol && livePrice != null);
+    const curLast = liveActive ? livePrice : cp.last;
+    const hasLast = curLast != null && isFinite(curLast);
+    const atrShort = (showAtr && atrLastVal != null && hasLast) ? curLast + 1.5 * atrLastVal : null;
+    const atrLong = (showAtr && atrLastVal != null && hasLast) ? curLast - 1.5 * atrLastVal : null;
+    if (viewOffset === 0 && atrShort != null) {
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      if (atrShort <= maxP && atrShort >= minP) {
+        const yS = Math.round(yOf(atrShort)) + 0.5;
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(padL, yS);
+        ctx.lineTo(W - padR, yS);
+        ctx.stroke();
+      }
+      if (atrLong <= maxP && atrLong >= minP) {
+        const yL = Math.round(yOf(atrLong)) + 0.5;
+        ctx.strokeStyle = 'rgba(20, 184, 166, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(padL, yL);
+        ctx.lineTo(W - padR, yL);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // BB fill
@@ -1506,10 +1708,11 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     drawLine(bbMid, '#9AA0A8', 1.0, [3, 3]);
     drawLine(e20, '#F59E0B', 1.35);
     drawLine(e60, '#A855F7', 1.35);
+    if (showVwap && vwap) drawLine(vwap, '#F97316', 1.5, [5, 4]);
 
     const stepW = plotW / n;
     const bw = Math.max(1.8, stepW * 0.64);
-    const vTop = padT + pH + 8;
+    const vTop = padT + pH + volGap;
     for (let i = 0; i < n; i++) {
       const b = bars[i];
       const bull = b.c >= b.o;
@@ -1524,18 +1727,59 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       const yo = yOf(b.o), yc = yOf(b.c);
       ctx.fillStyle = col;
       ctx.fillRect(x - bw / 2, Math.min(yo, yc), bw, Math.max(1.4, Math.abs(yc - yo)));
-      if (maxV > 0) {
-        const vh = (b.v / maxV) * volH;
-        ctx.globalAlpha = 0.42;
-        ctx.fillRect(x - bw / 2, vTop + volH - vh, bw, vh);
+      if (showVol && maxV > 0) {
+        const vv = b.v > 0 ? b.v : 0;
+        const vh = vv > 0 ? Math.max(1, (vv / maxV) * volH) : 0;
+        const spike = volPrev && volPrev[i] != null && volPrev[i] > 0 && vv >= 2.0 * volPrev[i];
+        const vy = vTop + volH - vh;
+        ctx.fillStyle = col;
+        ctx.globalAlpha = spike ? 1 : 0.42;
+        if (vh > 0) ctx.fillRect(x - bw / 2, vy, bw, vh);
         ctx.globalAlpha = 1;
+        if (spike) {
+          ctx.fillStyle = '#F59E0B';
+          ctx.globalAlpha = 0.95;
+          ctx.fillRect(x - bw / 2, vy, bw, Math.min(2.5, Math.max(1.5, vh * 0.1)));
+          ctx.globalAlpha = 1;
+        }
       }
+    }
+    // 거래량 20MA 선 + 패널 라벨(가격 축 영역)
+    if (showVol && maxV > 0) {
+      if (volMa) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.95)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        let sV = false;
+        for (let i = 0; i < n; i++) {
+          const m = volMa[i];
+          if (m == null) continue;
+          const y = vTop + volH - Math.min(1, m / maxV) * volH;
+          if (!sV) { ctx.moveTo(xOf(i), y); sV = true; }
+          else ctx.lineTo(xOf(i), y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.strokeStyle = cGrid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, vTop + volH + 0.5);
+      ctx.lineTo(W - padR, vTop + volH + 0.5);
+      ctx.stroke();
+      ctx.font = '600 9px Pretendard, system-ui, sans-serif';
+      ctx.fillStyle = cText;
+      ctx.globalAlpha = 0.85;
+      ctx.fillText('거래량', W - padR + 5, vTop + 10);
+      ctx.fillText('20MA', W - padR + 5, vTop + 21);
+      ctx.restore();
     }
 
     // 현재가 점선 + 가격 태그 pill (최신 봉이 보일 때)
     if (viewOffset === 0) {
-      const liveActive = (liveSymbol === cp.symbol && livePrice != null);
-      const lp = liveActive ? livePrice : cp.last;
+      const lp = curLast;
       if (lp != null && isFinite(lp)) {
         const lastBarAll = allBars[total - 1];
         const pillUp = !lastBarAll || lp >= lastBarAll.o;
@@ -1650,6 +1894,60 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       }
     }
 
+    // ATR 손절 참고 라벨 · VWAP 라벨 — 작은 칩으로 그려 캔들·선 위에서도 읽히게
+    const cCard = cs.getPropertyValue('--card').trim() || '#FFFFFF';
+    const isDarkUi = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const cChipFg = isDarkUi ? 'rgba(26, 28, 33, 0.94)' : 'rgba(255, 255, 255, 0.94)';
+    const chips = [];
+    function drawChip(txt, anchorY, color, above, forceX) {
+      ctx.save();
+      ctx.font = '600 9.5px "Noto Sans CJK KR", Pretendard, system-ui, -apple-system, sans-serif';
+      const tw = Math.ceil(ctx.measureText(txt).width);
+      const cw = tw + 8, ch = 13;
+      let cy = above ? anchorY - ch - 2 : anchorY + 2;
+      if (cy < padT) cy = anchorY + 2;
+      if (cy + ch > padT + pH) cy = anchorY - ch - 2;
+      let cx = (forceX == null) ? W - padR - cw - 2 : forceX - cw;
+      cx = Math.max(padL + 2, cx);
+      ctx.fillStyle = cChipFg;
+      ctx.beginPath();
+      const rr = 4;
+      ctx.moveTo(cx + rr, cy);
+      ctx.lineTo(cx + cw - rr, cy);
+      ctx.quadraticCurveTo(cx + cw, cy, cx + cw, cy + rr);
+      ctx.lineTo(cx + cw, cy + ch - rr);
+      ctx.quadraticCurveTo(cx + cw, cy + ch, cx + cw - rr, cy + ch);
+      ctx.lineTo(cx + rr, cy + ch);
+      ctx.quadraticCurveTo(cx, cy + ch, cx, cy + ch - rr);
+      ctx.lineTo(cx, cy + rr);
+      ctx.quadraticCurveTo(cx, cy, cx + rr, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, cx + 4, cy + ch / 2 + 0.5);
+      ctx.restore();
+      chips.push({ x: cx, y: cy, w: cw, h: ch });
+      return { x: cx, y: cy, w: cw, h: ch };
+    }
+    if (viewOffset === 0 && atrShort != null) {
+      if (atrShort <= maxP && atrShort >= minP) drawChip('숏SL', yOf(atrShort), 'rgba(225, 29, 72, 0.98)', true);
+      if (atrLong != null && atrLong <= maxP && atrLong >= minP) drawChip('롱SL', yOf(atrLong), 'rgba(13, 148, 136, 0.98)', false);
+    }
+    if (showVwap && vwap && viewOffset === 0) {
+      let vi = n - 1;
+      while (vi >= 0 && vwap[vi] == null) vi--;
+      if (vi >= 0) {
+        const vy = yOf(vwap[vi]);
+        let overlap = false;
+        for (let si = 0; si < chips.length; si++) {
+          if (vy > chips[si].y - 13 && vy < chips[si].y + chips[si].h + 13) { overlap = true; break; }
+        }
+        drawChip('VWAP', vy, '#EA580C', true, overlap ? (W - padR - 40) : null);
+      }
+    }
+
     // 시간 라벨 (KST)
     ctx.fillStyle = cText;
     const ticks = [0, Math.floor(n / 3), Math.floor((n * 2) / 3), n - 1];
@@ -1662,6 +1960,38 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       const tx = xOf(idx) - (ti === ticks.length - 1 ? 30 : (ti === 0 ? 0 : 15));
       ctx.fillText(label, Math.max(padL, Math.min(W - padR - 30, tx)), H - 6);
     });
+
+    let vwapLastVal = null;
+    if (vwapAll) {
+      for (let i = fullN - 1; i >= 0; i--) {
+        if (vwapAll[i] != null) { vwapLastVal = vwapAll[i]; break; }
+      }
+    }
+    const volRatioLast = volAll ? volAll.ratio[fullN - 1] : null;
+    updateIndReadout(curLast, vwapLastVal, atrLastVal, volRatioLast);
+  }
+
+  function updateIndReadout(last, vwapLast, atrLast, volRatio) {
+    const el = $('indReadout');
+    if (!el) return;
+    const parts = [];
+    if (showVol && volRatio != null && isFinite(volRatio) && volRatio >= 1.0) {
+      const t = '거래량 ' + volRatio.toFixed(1) + '×';
+      parts.push(volRatio >= 2.0
+        ? '<span class="ind-item ind-hot">' + t + '</span>'
+        : '<span class="ind-item ind-vol">' + t + '</span>');
+    }
+    if (showVwap && vwapLast != null && isFinite(vwapLast) && vwapLast > 0 && last != null && isFinite(last)) {
+      const pct = (last / vwapLast - 1) * 100;
+      parts.push('<span class="ind-item ' + (pct >= 0 ? 'ind-vwap-up' : 'ind-vwap-dn') + '">VWAP대비 ' + (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%</span>');
+    }
+    if (showAtr && atrLast != null && isFinite(atrLast) && atrLast > 0 && last != null && isFinite(last)) {
+      const pct = (atrLast * 1.5 / last) * 100;
+      parts.push('<span class="ind-item ind-atr" title="ATR 1.5배 손절가 참고">ATR 1.5× ±' + pct.toFixed(1) + '%</span>');
+      parts.push('<span class="ind-item ind-sl-long">롱SL ' + fmtPrice(last - 1.5 * atrLast) + '</span>');
+      parts.push('<span class="ind-item ind-sl-short">숏SL ' + fmtPrice(last + 1.5 * atrLast) + '</span>');
+    }
+    el.innerHTML = parts.length ? parts.join('<span class="ind-sep" aria-hidden="true"></span>') : '';
   }
 
   function updateChartTrendInfo() {
@@ -1804,6 +2134,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     $('chartBitgetLink').href = 'https://www.bitget.com/futures/usdt/' + encodeURIComponent(sym);
     $('chartMsg').style.display = 'flex';
     $('chartMsg').textContent = '차트 불러오는 중...';
+    $('indReadout').innerHTML = '';
 
     const item = data && data.items ? data.items.find((x) => x.symbol === sym) : null;
     if (item) {
@@ -1832,6 +2163,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       if (seq !== chartSeq) return;
       $('chartMsg').style.display = 'flex';
       $('chartMsg').textContent = '차트를 불러오지 못했어요.';
+      $('indReadout').innerHTML = '';
     }
   }
 
@@ -2267,6 +2599,24 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     renderChips();
     if (chartPayload) drawChart(chartPayload);
   });
+  $('volToggleBtn').addEventListener('click', () => {
+    showVol = !showVol;
+    lsSet(LS.VOL, showVol ? '1' : '0');
+    renderChips();
+    if (chartPayload) drawChart(chartPayload);
+  });
+  $('vwapToggleBtn').addEventListener('click', () => {
+    showVwap = !showVwap;
+    lsSet(LS.VWAP, showVwap ? '1' : '0');
+    renderChips();
+    if (chartPayload) drawChart(chartPayload);
+  });
+  $('atrToggleBtn').addEventListener('click', () => {
+    showAtr = !showAtr;
+    lsSet(LS.ATR, showAtr ? '1' : '0');
+    renderChips();
+    if (chartPayload) drawChart(chartPayload);
+  });
 
   document.querySelectorAll('#filterStrip .chip').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2357,7 +2707,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     const cached = loadLastScan();
     const targetTs = latestClosedSlot(Date.now());
     const cachedOk = cached && cached.candle_ts > 0 && Array.isArray(cached.items);
-    if (cachedOk && cached.candle_ts === targetTs && (cached.items.length === 0 || ('trend_1w' in cached.items[0] && 'wick_pct' in cached.items[0] && 'div_bull' in cached.items[0]))) {
+    if (cachedOk && cached.candle_ts === targetTs && (cached.items.length === 0 || ('trend_1w' in cached.items[0] && 'wick_pct' in cached.items[0] && 'div_bull' in cached.items[0] && 'vol_ratio' in cached.items[0]))) {
       data = cached;
       hideBanner();
       render();
