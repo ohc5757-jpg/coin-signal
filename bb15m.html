@@ -128,6 +128,31 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
 .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .chart-sym { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .chart-sub { margin-top: 4px; font-size: 12px; color: var(--quiet); display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.chart-head .bg-btn { flex-shrink: 0; }
+.chart-live { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 7px; margin-top: 3px; min-width: 0; }
+.chart-live[hidden] { display: none; }
+.live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex-shrink: 0; align-self: center; }
+.live-dot.on { background: #16A34A; animation: livePulse 1.8s ease-out infinite; }
+.live-flag { font-size: 10px; font-weight: 800; letter-spacing: 0.05em; color: var(--quiet); align-self: center; }
+.live-price { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; border-radius: 6px; padding: 0 3px; margin: 0 -3px; }
+.live-chg { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.live-chg.up { color: var(--chart-bull); }
+.live-chg.dn { color: var(--chart-bear); }
+.live-price.flash-up { animation: liveFlashUp 700ms ease-out; }
+.live-price.flash-down { animation: liveFlashDown 700ms ease-out; }
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55); opacity: 1; }
+  70% { box-shadow: 0 0 0 5px rgba(22, 163, 74, 0); opacity: 0.65; }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); opacity: 1; }
+}
+@keyframes liveFlashUp {
+  0% { background-color: rgba(15, 138, 95, 0.30); }
+  100% { background-color: rgba(15, 138, 95, 0); }
+}
+@keyframes liveFlashDown {
+  0% { background-color: rgba(217, 48, 37, 0.28); }
+  100% { background-color: rgba(217, 48, 37, 0); }
+}
 .chart-controls {
   display: flex;
   flex-wrap: wrap;
@@ -344,6 +369,12 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     <div class="chart-head">
       <div style="min-width:0">
         <div class="chart-sym" id="chartSym">종목 선택</div>
+        <div class="chart-live" id="chartLive" hidden aria-label="실시간 현재가">
+          <span class="live-dot" id="liveDot"></span>
+          <span class="live-flag">LIVE</span>
+          <span class="live-price" id="livePrice">-</span>
+          <span class="live-chg" id="liveChg"></span>
+        </div>
         <div class="chart-sub" id="chartSub">아래 종목을 탭하면 큰 차트가 열려요</div>
       </div>
       <a class="bg-btn" id="chartBitgetLink" href="https://www.bitget.com/futures/usdt/BTCUSDT" target="_blank" rel="noopener noreferrer">비트겟 ↗</a>
@@ -457,6 +488,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
   // ===== 설정 =====
   const API_BASE = 'https://api.bitget.com/api/v2/mix/market';
   const SLOT_MS = 15 * 60 * 1000;
+  const LIVE_MS = 2000;
+  const LIVE_TIMEOUT = 4500;
   const MIN_QV = 1000000;
   const SCAN_CONCURRENCY = 10;
   const MTF_CONCURRENCY = 8;
@@ -531,6 +564,17 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
   let audioCtx = null;
   let toastTimer = null;
 
+  // 실시간 현재가 티커 (선택 종목)
+  let liveSymbol = null;
+  let liveTimer = null;
+  let liveAbort = null;
+  let liveSeq = 0;
+  let livePrice = null;
+  let liveDigits = 6;
+  let liveChg24 = null;
+  let liveOk = false;
+  let liveLastOkTs = 0;
+
   // 차트 팬·줌 상태
   let visibleCount = 60;
   let viewOffset = 0; // 오른쪽 끝에서 떨어진 봉 수 (0 = 최신 봉)
@@ -575,6 +619,19 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     if (v >= 1) return v.toLocaleString('en-US', { maximumFractionDigits: 4 });
     if (v >= 0.01) return v.toFixed(5).replace(/0+$/, '').replace(/\.$/, '');
     return v.toFixed(8).replace(/0+$/, '').replace(/\.$/, '');
+  }
+  // 실시간 현재가 표시: 티커 원본 문자열의 소수 자릿수를 존중하고 최소 자릿수를 보장
+  function calcDigits(v, rawStr) {
+    const s = rawStr == null ? '' : String(rawStr);
+    const dot = s.indexOf('.');
+    const d = dot < 0 ? 0 : s.length - dot - 1;
+    if (v >= 1) return Math.min(8, Math.max(d, 1));
+    return Math.min(10, Math.max(d, 6));
+  }
+  function fmtLivePrice(v, digits) {
+    if (v == null || !isFinite(v)) return '-';
+    const d = digits == null ? calcDigits(v, null) : digits;
+    return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
   // ===== API =====
@@ -1473,19 +1530,62 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       }
     }
 
-    // 현재가 점선 (최신 봉이 보일 때)
+    // 현재가 점선 + 가격 태그 pill (최신 봉이 보일 때)
     if (viewOffset === 0) {
-      const lp = cp.last;
-      const ly = yOf(lp);
-      ctx.save();
-      ctx.strokeStyle = cText;
-      ctx.globalAlpha = 0.5;
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.moveTo(padL, ly);
-      ctx.lineTo(W - padR, ly);
-      ctx.stroke();
-      ctx.restore();
+      const liveActive = (liveSymbol === cp.symbol && livePrice != null);
+      const lp = liveActive ? livePrice : cp.last;
+      if (lp != null && isFinite(lp)) {
+        const lastBarAll = allBars[total - 1];
+        const pillUp = !lastBarAll || lp >= lastBarAll.o;
+        const pillCol = pillUp ? '#0F8A5F' : '#D93025';
+        let ly = yOf(lp);
+        if (ly < padT) ly = padT;
+        if (ly > padT + pH) ly = padT + pH;
+        ctx.save();
+        ctx.strokeStyle = pillCol;
+        ctx.globalAlpha = 0.6;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(padL, ly);
+        ctx.lineTo(W - padR, ly);
+        ctx.stroke();
+        ctx.restore();
+
+        const pTxt = fmtLivePrice(lp, liveActive ? liveDigits : calcDigits(lp, null));
+        ctx.save();
+        let fs = 10.5;
+        ctx.font = '700 ' + fs + 'px Pretendard, system-ui, sans-serif';
+        let tw = ctx.measureText(pTxt).width;
+        if (tw > padR - 14) {
+          fs = 9;
+          ctx.font = '700 ' + fs + 'px Pretendard, system-ui, sans-serif';
+          tw = ctx.measureText(pTxt).width;
+        }
+        const pillW = Math.min(padR - 2, Math.max(34, tw + 10));
+        const pillH = 17;
+        const px = W - pillW - 1;
+        const py = Math.max(1, Math.min(H - pillH - 1, ly - pillH / 2));
+        const pr = 4;
+        ctx.fillStyle = pillCol;
+        ctx.beginPath();
+        ctx.moveTo(px + pr, py);
+        ctx.lineTo(px + pillW - pr, py);
+        ctx.quadraticCurveTo(px + pillW, py, px + pillW, py + pr);
+        ctx.lineTo(px + pillW, py + pillH - pr);
+        ctx.quadraticCurveTo(px + pillW, py + pillH, px + pillW - pr, py + pillH);
+        ctx.lineTo(px + pr, py + pillH);
+        ctx.quadraticCurveTo(px, py + pillH, px, py + pillH - pr);
+        ctx.lineTo(px, py + pr);
+        ctx.quadraticCurveTo(px, py, px + pr, py);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText(pTxt, px + pillW / 2, py + pillH / 2 + 0.5);
+        ctx.restore();
+      }
     }
 
     // 다이버전스 (RSI 14 일반 상승/하락): 피벗 두 점을 대각선으로 연결
@@ -1571,11 +1671,131 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     $('chartTrendInfo').textContent = `${modeLbl} · ${tr} · 현재 ${fmtPrice(chartPayload.last)} · BB폭 ${chartPayload.width.toFixed(2)}%`;
   }
 
+  // ===== 실시간 현재가 티커 (선택 종목만 2초 주기, 숨김 탭에서는 중지) =====
+  function updateLiveHeader(flashDir) {
+    const elPrice = $('livePrice');
+    const elChg = $('liveChg');
+    const dot = $('liveDot');
+    if (!elPrice || !elChg || !dot) return;
+    const fresh = liveOk && (Date.now() - liveLastOkTs) < (LIVE_MS * 3 + 1000);
+    dot.className = 'live-dot' + (fresh ? ' on' : '');
+    if (livePrice != null) {
+      elPrice.textContent = fmtLivePrice(livePrice, liveDigits);
+      if (liveChg24 != null && isFinite(liveChg24)) {
+        elChg.textContent = (liveChg24 >= 0 ? '+' : '') + liveChg24.toFixed(2) + '%';
+        elChg.className = 'live-chg ' + (liveChg24 >= 0 ? 'up' : 'dn');
+      } else {
+        elChg.textContent = '';
+        elChg.className = 'live-chg';
+      }
+    } else {
+      elPrice.textContent = '-';
+      elChg.textContent = '';
+      elChg.className = 'live-chg';
+    }
+    if (flashDir) {
+      elPrice.classList.remove('flash-up', 'flash-down');
+      void elPrice.offsetWidth;
+      elPrice.classList.add(flashDir > 0 ? 'flash-up' : 'flash-down');
+    }
+  }
+
+  function applyLiveTick(sym, row) {
+    const lp = parseFloat(row.lastPr);
+    if (!(lp > 0)) return;
+    const prev = livePrice;
+    livePrice = lp;
+    liveDigits = calcDigits(lp, row.lastPr);
+    const dir = prev == null ? 0 : (lp > prev ? 1 : (lp < prev ? -1 : 0));
+    const c = parseFloat(row.change24h);
+    if (isFinite(c)) {
+      liveChg24 = c * 100;
+    } else {
+      const openU = parseFloat(row.openUtc);
+      liveChg24 = openU > 0 ? ((lp - openU) / openU) * 100 : null;
+    }
+    liveOk = true;
+    liveLastOkTs = Date.now();
+    updateLiveHeader(dir);
+
+    // 활성 차트의 마지막(형성 중) 봉과 HA 봉을 실시간 가격으로 갱신 (팬·줌 상태는 유지)
+    const cp = chartPayload;
+    if (cp && cp.symbol === sym && cp.bars && cp.bars.length) {
+      const lastBar = cp.bars[cp.bars.length - 1];
+      lastBar.c = lp;
+      if (lp > lastBar.h) lastBar.h = lp;
+      if (lp < lastBar.l) lastBar.l = lp;
+      cp.last = lp;
+      if (cp.ha_bars) cp.ha_bars = computeHA(cp.bars);
+      updateChartTrendInfo();
+      if (!dragActive) drawChart(cp);
+    }
+  }
+
+  function pollLive() {
+    if (!liveSymbol || document.hidden) return;
+    const sym = liveSymbol;
+    const seq = liveSeq;
+    if (liveAbort) { try { liveAbort.abort(); } catch (e) {} }
+    const ctrl = new AbortController();
+    liveAbort = ctrl;
+    const timeout = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, LIVE_TIMEOUT);
+    fetch(API_BASE + '/ticker?productType=USDT-FUTURES&symbol=' + encodeURIComponent(sym), { cache: 'no-store', signal: ctrl.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then((j) => {
+        if (seq !== liveSeq || sym !== liveSymbol) return;
+        if (j && j.code && j.code !== '00000') throw new Error('code ' + j.code);
+        const row = Array.isArray(j.data) ? j.data[0] : j.data;
+        if (!row) throw new Error('no ticker');
+        applyLiveTick(sym, row);
+      })
+      .catch(() => {
+        if (seq !== liveSeq || sym !== liveSymbol) return;
+        liveOk = false;
+        updateLiveHeader(0);
+      })
+      .then(() => {
+        clearTimeout(timeout);
+        if (liveAbort === ctrl) liveAbort = null;
+      });
+  }
+
+  function pauseLiveTicker() {
+    if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+    if (liveAbort) { try { liveAbort.abort(); } catch (e) {} liveAbort = null; }
+  }
+
+  function startLiveTicker(sym) {
+    const sameSym = liveSymbol === sym;
+    pauseLiveTicker();
+    liveSeq++;
+    liveSymbol = sym;
+    if (!sameSym) {
+      livePrice = null;
+      liveDigits = 6;
+      liveChg24 = null;
+      liveOk = false;
+      liveLastOkTs = 0;
+      const elPrice = $('livePrice');
+      if (elPrice) elPrice.classList.remove('flash-up', 'flash-down');
+    }
+    $('chartLive').hidden = false;
+    updateLiveHeader(0);
+    if (!document.hidden) {
+      liveTimer = setInterval(pollLive, LIVE_MS);
+      pollLive();
+    }
+  }
+
   async function loadChart(sym, tf, keepView) {
     if (!sym) return;
     selectedSym = sym;
     selectedTf = tf || selectedTf;
     renderChips();
+    startLiveTicker(sym);
     const seq = ++chartSeq;
 
     $('chartSym').textContent = sym.replace(/USDT$/, '') + 'USDT';
@@ -2107,7 +2327,15 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
   document.addEventListener('pointerdown', () => { if (alarmOn) unlockAudio(); }, { passive: true });
   window.addEventListener('resize', () => { if (chartPayload) drawChart(chartPayload); });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.hidden) {
+      pauseLiveTicker();
+      return;
+    }
+    // 현재가 티커: 탭이 다시 보이면 즉시 1회 조회하고 2초 주기 재개
+    if (liveSymbol) {
+      if (!liveTimer) liveTimer = setInterval(pollLive, LIVE_MS);
+      pollLive();
+    }
     const slot = (Math.floor((Date.now() - 2000) / SLOT_MS) - 1) * SLOT_MS;
     if (!data || !data.candle_ts) {
       if (!loading && !autoBusy) refresh();
