@@ -176,8 +176,10 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
 .tf-btn.active-vol { background: #B45309; color: #fff; }
 .tf-btn.active-vwap { background: #C2410C; color: #fff; }
 .tf-btn.active-atr { background: #6D28D9; color: #fff; }
-.ind-strip { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; margin-bottom: 10px; }
-.ind-strip::-webkit-scrollbar { display: none; }
+.tf-btn.active-trend { background: #2563EB; color: #fff; }
+.tf-btn.active-fibo { background: #DB2777; color: #fff; }
+.tf-btn.active-chan { background: #4D7C0F; color: #fff; }
+.ind-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 4px; overflow: visible; min-width: 0; margin-bottom: 10px; }
 #indStrip .tf-btn { padding: 0 9px; font-size: 11.5px; }
 .chart-tools { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
 .tool-btn {
@@ -431,6 +433,9 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       <button type="button" class="tf-btn active-vol" id="volToggleBtn">거래량 ON</button>
       <button type="button" class="tf-btn active-vwap" id="vwapToggleBtn">VWAP ON</button>
       <button type="button" class="tf-btn active-atr" id="atrToggleBtn">ATR ON</button>
+      <button type="button" class="tf-btn active-trend" id="trendToggleBtn">추세선 ON</button>
+      <button type="button" class="tf-btn" id="fiboToggleBtn">피보</button>
+      <button type="button" class="tf-btn" id="channelToggleBtn">채널</button>
     </div>
 
     <div class="canvas-box" id="canvasBox">
@@ -503,6 +508,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     <b>다이버전스</b>: RSI(14) 일반 다이버전스(피벗 좌우 2봉, 피벗 거리 5~40봉, 최근 8봉 내) — ↗ 상승다이버 = 저점 낮아지고 RSI 상승, ↘ 하락다이버 = 고점 높아지고 RSI 하락. 차트의 다이버 버튼으로 선 표시를 끌 수 있어요.<br>
     추세 배지는 각 타임프레임의 EMA20 vs EMA60 기준입니다(`1W` · `1D` · `4h` · `1h` · `15m`). 순방향은 15분봉 추세 기준.<br>
     <b>지표</b>: 거래량(20MA 선 · 2배 이상 급증 봉 강조) · VWAP(장중 UTC 00:00 리셋, 일/주/월 20봉 롤링) · ATR(14) 1.5배 손절 참고. 차트 위 토글로 켜고 끌 수 있어요.<br>
+    <b>자동 추세선</b>: 최근 봉의 스윙 고점·저점(좌우 3봉 피벗) 중 가장 잘 맞는 저항선(빨강)·지지선(초록)과 수평 지지/저항 2개(주황 점선). <b>피보</b>는 창 안의 최고·최저 스윙 기준 되돌림(0·0.236·0.382·0.5·0.618·0.786·1), <b>채널</b>은 가장 강한 추세선과 평행한 반대편 극값 채널이에요. 모두 자동 계산이며 차트 위 버튼으로 켜고 끌 수 있어요.<br>
     데이터는 비트겟 공개 API에서 브라우저가 직접 불러오며, 연속·중복 기록은 이 기기에 저장됩니다.
   </p>
 </div>
@@ -558,7 +564,10 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     DIV: 'bb15m_div_mode',
     VOL: 'bb15m_show_vol',
     VWAP: 'bb15m_show_vwap',
-    ATR: 'bb15m_show_atr'
+    ATR: 'bb15m_show_atr',
+    TREND: 'bb15m_show_trend',
+    FIBO: 'bb15m_show_fibo',
+    CHANNEL: 'bb15m_show_channel'
   };
   const STOCK_ETF_METALS = new Set([
     'AAPLUSDT', 'AMZNUSDT', 'AMDUSDT', 'AVGOUSDT', 'BMNRUSDT', 'BZUSDT',
@@ -602,6 +611,9 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
   let showVol = lsGet(LS.VOL) !== '0';
   let showVwap = lsGet(LS.VWAP) !== '0';
   let showAtr = lsGet(LS.ATR) !== '0';
+  let showTrend = lsGet(LS.TREND) !== '0';
+  let showFibo = lsGet(LS.FIBO) === '1';
+  let showChannel = lsGet(LS.CHANNEL) === '1';
   let lastAlertedTs = parseInt(lsGet(LS.LAST_ALERT) || '0', 10) || 0;
   let audioCtx = null;
   let toastTimer = null;
@@ -1546,6 +1558,15 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     const atrBtn = $('atrToggleBtn');
     atrBtn.className = showAtr ? 'tf-btn active-atr' : 'tf-btn';
     atrBtn.textContent = showAtr ? 'ATR ON' : 'ATR';
+    const trendBtn = $('trendToggleBtn');
+    trendBtn.className = showTrend ? 'tf-btn active-trend' : 'tf-btn';
+    trendBtn.textContent = showTrend ? '추세선 ON' : '추세선';
+    const fiboBtn = $('fiboToggleBtn');
+    fiboBtn.className = showFibo ? 'tf-btn active-fibo' : 'tf-btn';
+    fiboBtn.textContent = showFibo ? '피보 ON' : '피보';
+    const chanBtn = $('channelToggleBtn');
+    chanBtn.className = showChannel ? 'tf-btn active-chan' : 'tf-btn';
+    chanBtn.textContent = showChannel ? '채널 ON' : '채널';
     $('cryptoOnlyBtn').className = cryptoOnly ? 'chip active' : 'chip';
     $('sortSelect').value = sortBy;
   }
@@ -1554,6 +1575,122 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     visibleCount = Math.max(18, Math.min(total, visibleCount));
     const maxOff = Math.max(0, total - visibleCount);
     viewOffset = Math.max(0, Math.min(maxOff, Math.round(viewOffset)));
+  }
+
+  // ===== 자동 추세선 · 수평 S/R · 피보나치 되돌림 · 평행 채널 =====
+  // allBars: 실제 OHLC 봉(HA 아님). [from, to) 구간(최근 120봉 창) 기준으로 계산하고 인덱스는 창 로컬(0..m-1).
+  function calcAutoOverlays(allBars, from, to) {
+    const bars = allBars.slice(from, to);
+    const m = bars.length;
+    const out = { from: from, m: m, atr: 0, res: null, sup: null, levels: [], fib: null, channel: null };
+    if (m < 20) return out;
+    const left = 3, right = 3;
+    const pivHi = [], pivLo = [];
+    for (let i = left; i < m - right; i++) {
+      let hi = true, lo = true;
+      for (let k = i - left; k <= i + right; k++) {
+        if (k === i) continue;
+        if (bars[k].h >= bars[i].h) hi = false;
+        if (bars[k].l <= bars[i].l) lo = false;
+      }
+      if (hi) pivHi.push(i);
+      if (lo) pivLo.push(i);
+    }
+    // 기준 변동폭: 최근 30봉의 (고가-저가) 평균
+    let trSum = 0, trN = 0;
+    for (let i = Math.max(0, m - 30); i < m; i++) { trSum += bars[i].h - bars[i].l; trN++; }
+    const atr = trN ? trSum / trN : 0;
+    if (!(atr > 0)) return out;
+    out.atr = atr;
+
+    function pickTrend(pivs, isRes) {
+      const cand = pivs.slice(-10);
+      if (cand.length < 2) return null;
+      const tol = atr * 0.25;
+      const pivSet = new Set(pivs);
+      let best = null;
+      for (let a = 0; a < cand.length; a++) {
+        for (let b = a + 1; b < cand.length; b++) {
+          const i1 = cand[a], i2 = cand[b];
+          const span = i2 - i1;
+          if (span < 8) continue;
+          const y1 = isRes ? bars[i1].h : bars[i1].l;
+          const y2 = isRes ? bars[i2].h : bars[i2].l;
+          const slope = (y2 - y1) / span;
+          let touches = 0, violations = 0;
+          for (let k = 0; k < pivs.length; k++) {
+            const pi = pivs[k];
+            const lv = y1 + slope * (pi - i1);
+            const pv = isRes ? bars[pi].h : bars[pi].l;
+            const d = isRes ? pv - lv : lv - pv; // +면 선 밖으로 돌파
+            if (d > tol) violations++;
+            else if (Math.abs(d) <= tol) touches++;
+          }
+          for (let k = i1; k < m; k++) {
+            if (pivSet.has(k)) continue;
+            const lv = y1 + slope * (k - i1);
+            if (isRes ? bars[k].h > lv + tol : bars[k].l < lv - tol) violations++;
+          }
+          const slopeBonus = isRes ? (slope < 0 ? 1.2 : 0) : (slope > 0 ? 1.2 : 0);
+          const score = touches * 2.5 - violations * 1.4 + Math.min(span, 50) * 0.04 + (i2 / m) * 2.0 + slopeBonus;
+          if (!best || score > best.score) {
+            best = { i1: i1, i2: i2, y1: y1, y2: y2, slope: slope, touches: touches, violations: violations, score: score, isRes: isRes };
+          }
+        }
+      }
+      return best;
+    }
+    out.res = pickTrend(pivHi, true);
+    out.sup = pickTrend(pivLo, false);
+
+    // 수평 S/R: 피벗 고점·저점을 atr*0.55 안에서 묶어 터치 2회 이상 상위 2개
+    const tolSR = atr * 0.55;
+    const pts = [];
+    for (let i = 0; i < pivHi.length; i++) pts.push(bars[pivHi[i]].h);
+    for (let i = 0; i < pivLo.length; i++) pts.push(bars[pivLo[i]].l);
+    pts.sort((a, b) => a - b);
+    const clusters = [];
+    for (let i = 0; i < pts.length; i++) {
+      const v = pts[i];
+      const last = clusters[clusters.length - 1];
+      if (last && (v - last.sum / last.n) <= tolSR) { last.sum += v; last.n++; }
+      else clusters.push({ sum: v, n: 1 });
+    }
+    out.levels = clusters.filter(c => c.n >= 2)
+      .map(c => ({ level: c.sum / c.n, touches: c.n }))
+      .sort((a, b) => b.touches - a.touches)
+      .slice(0, 2)
+      .sort((a, b) => b.level - a.level);
+
+    // 피보나치 되돌림: 창 안 최고가·최저가 스윙 기준. 저→고(상승)면 0=고점, 고→저(하락)면 0=저점
+    let hiI = 0, loI = 0;
+    for (let i = 1; i < m; i++) {
+      if (bars[i].h > bars[hiI].h) hiI = i;
+      if (bars[i].l < bars[loI].l) loI = i;
+    }
+    const hiV = bars[hiI].h, loV = bars[loI].l;
+    const up = loI < hiI;
+    const fibLv = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+    out.fib = {
+      up: up, hiI: hiI, loI: loI, hiV: hiV, loV: loV,
+      levels: fibLv.map(l => ({ l: l, price: up ? hiV - (hiV - loV) * l : loV + (hiV - loV) * l }))
+    };
+
+    // 평행 채널: 가장 점수가 높은 추세선 + 반대편 극값을 지나는 평행선
+    const base = (out.res && out.sup) ? (out.res.score >= out.sup.score ? out.res : out.sup) : (out.res || out.sup);
+    if (base) {
+      let off = null;
+      for (let k = base.i1; k < m; k++) {
+        const lv = base.y1 + base.slope * (k - base.i1);
+        const d = base.isRes ? (bars[k].l - lv) : (bars[k].h - lv);
+        if (off === null) off = d;
+        else off = base.isRes ? Math.min(off, d) : Math.max(off, d);
+      }
+      if (off != null && Math.abs(off) >= atr * 0.5) {
+        out.channel = { i1: base.i1, i2: base.i2, y1: base.y1, y2: base.y2, slope: base.slope, isRes: base.isRes, offset: off };
+      }
+    }
+    return out;
   }
 
   function drawChart(cp) {
@@ -1625,6 +1762,11 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
 
     const xOf = (i) => padL + (i + 0.5) * (plotW / n);
     const yOf = (p) => padT + (1 - (p - minP) / (maxP - minP)) * pH;
+
+    // 자동 추세선·피보나치·채널: 실제 OHLC 기준, 화면 오른쪽 끝에서 최근 120봉 창
+    const ov = (showTrend || showFibo || showChannel) ? calcAutoOverlays(cpBars, Math.max(0, end - 120), end) : null;
+    const ovX = (k) => xOf(ov.from + k - start); // 창 로컬 인덱스 → 화면 x (m-1+6 우측 연장까지 허용)
+    const ovLineY = (t, k) => t.y1 + t.slope * (k - t.i1);
 
     ctx.font = '11px Pretendard, system-ui, sans-serif';
     ctx.fillStyle = cText;
@@ -1710,6 +1852,25 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     drawLine(e60, '#A855F7', 1.35);
     if (showVwap && vwap) drawLine(vwap, '#F97316', 1.5, [5, 4]);
 
+    // 자동 평행 채널 밴드(캔들 아래에 은은한 반투명 채움)
+    if (showChannel && ov && ov.channel) {
+      const ch = ov.channel;
+      const k1 = ch.i1, k2 = (ov.m - 1) + 6;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, padT, plotW, pH);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.moveTo(ovX(k1), yOf(ovLineY(ch, k1)));
+      ctx.lineTo(ovX(k2), yOf(ovLineY(ch, k2)));
+      ctx.lineTo(ovX(k2), yOf(ovLineY(ch, k2) + ch.offset));
+      ctx.lineTo(ovX(k1), yOf(ovLineY(ch, k1) + ch.offset));
+      ctx.closePath();
+      ctx.fillStyle = ch.isRes ? 'rgba(255, 107, 107, 0.10)' : 'rgba(74, 222, 128, 0.10)';
+      ctx.fill();
+      ctx.restore();
+    }
+
     const stepW = plotW / n;
     const bw = Math.max(1.8, stepW * 0.64);
     const vTop = padT + pH + volGap;
@@ -1777,7 +1938,92 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       ctx.restore();
     }
 
+    // ===== 자동 추세선 · S/R · 피보나치 · 채널 테두리 (가격 패널 안으로 클립) =====
+    if (ov) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, padT + 1, plotW, pH - 2);
+      ctx.clip();
+      // 평행 채널 상·하단 점선 테두리
+      if (showChannel && ov.channel) {
+        const ch = ov.channel;
+        const k1 = ch.i1, k2 = (ov.m - 1) + 6;
+        ctx.strokeStyle = ch.isRes ? 'rgba(255, 107, 107, 0.85)' : 'rgba(74, 222, 128, 0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([5, 4]);
+        for (let q = 0; q < 2; q++) {
+          const off = q === 0 ? 0 : ch.offset;
+          ctx.beginPath();
+          ctx.moveTo(ovX(k1), yOf(ovLineY(ch, k1) + off));
+          ctx.lineTo(ovX(k2), yOf(ovLineY(ch, k2) + off));
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+      // 피보나치 되돌림 수평선
+      if (showFibo && ov.fib) {
+        for (let i = 0; i < ov.fib.levels.length; i++) {
+          const lv = ov.fib.levels[i];
+          const y = yOf(lv.price);
+          if (y < padT - 2 || y > padT + pH + 2) continue;
+          const edge = (lv.l === 0 || lv.l === 1);
+          ctx.strokeStyle = edge ? 'rgba(34, 211, 238, 0.75)' : 'rgba(192, 132, 252, 0.62)';
+          ctx.lineWidth = edge ? 1.2 : 1;
+          ctx.setLineDash(edge ? [6, 4] : [4, 3]);
+          const yy = Math.round(y) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(padL, yy);
+          ctx.lineTo(W - padR, yy);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+      // 수평 S/R 레벨 + 자동 추세선(저항 빨강 · 지지 초록)
+      if (showTrend) {
+        for (let i = 0; i < ov.levels.length; i++) {
+          const y = yOf(ov.levels[i].level);
+          if (y < padT || y > padT + pH) continue;
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.92)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([2, 3]);
+          const yy = Math.round(y) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(padL, yy);
+          ctx.lineTo(W - padR, yy);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        const drawAutoTrend = (t, color) => {
+          if (!t) return;
+          const k1 = t.i1, k2 = (ov.m - 1) + 6;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ovX(k1), yOf(ovLineY(t, k1)));
+          ctx.lineTo(ovX(k2), yOf(ovLineY(t, k2)));
+          ctx.stroke();
+          // 기준점 두 곳: 흰 테두리 점
+          for (const kk of [t.i1, t.i2]) {
+            const px = ovX(kk), py = yOf(ovLineY(t, kk));
+            ctx.beginPath();
+            ctx.arc(px, py, 4.6, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(px, py, 2.9, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+          }
+        };
+        drawAutoTrend(ov.res, '#ff6b6b');
+        drawAutoTrend(ov.sup, '#4ade80');
+      }
+      ctx.restore();
+    }
+
     // 현재가 점선 + 가격 태그 pill (최신 봉이 보일 때)
+    let livePillRect = null;
     if (viewOffset === 0) {
       const lp = curLast;
       if (lp != null && isFinite(lp)) {
@@ -1812,6 +2058,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
         const pillH = 17;
         const px = W - pillW - 1;
         const py = Math.max(1, Math.min(H - pillH - 1, ly - pillH / 2));
+        livePillRect = { x: px, y: py, w: pillW, h: pillH };
         const pr = 4;
         ctx.fillStyle = pillCol;
         ctx.beginPath();
@@ -1945,6 +2192,127 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
           if (vy > chips[si].y - 13 && vy < chips[si].y + chips[si].h + 13) { overlap = true; break; }
         }
         drawChip('VWAP', vy, '#EA580C', true, overlap ? (W - padR - 40) : null);
+      }
+    }
+
+    // ===== 자동 추세선 S/R 축 라벨 · 피보나치 라벨 (현재가 pill·서로 겹치면 밀거나 생략) =====
+    if (ov) {
+      const axisLabels = [];
+      const fibLabels = [];
+      function roundRectPath(x, y, w, h, rr) {
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.lineTo(x + w - rr, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+        ctx.lineTo(x + w, y + h - rr);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+        ctx.lineTo(x + rr, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+        ctx.lineTo(x, y + rr);
+        ctx.quadraticCurveTo(x, y, x + rr, y);
+        ctx.closePath();
+      }
+      function placeAxisLabel(txt, yc, color) {
+        ctx.save();
+        ctx.font = '700 9.5px "Noto Sans CJK KR", Pretendard, system-ui, -apple-system, sans-serif';
+        const tw = Math.ceil(ctx.measureText(txt).width);
+        const cw = Math.min(padR - 4, tw + 8), ch = 14;
+        const cx = W - cw - 1;
+        const offs = [0, 17, -17, 34, -34, 51, -51, 68, -68];
+        let cy = null;
+        for (let oi = 0; oi < offs.length; oi++) {
+          const cand = Math.round(yc - ch / 2 + offs[oi]);
+          if (cand < padT - 2 || cand + ch > padT + pH + 2) continue;
+          if (livePillRect && cand < livePillRect.y + livePillRect.h + 2 && cand + ch > livePillRect.y - 2) continue;
+          let hit = false;
+          for (let li = 0; li < axisLabels.length; li++) {
+            const r = axisLabels[li];
+            if (cand < r.y + r.h + 2 && cand + ch > r.y - 2) { hit = true; break; }
+          }
+          if (hit) continue;
+          cy = cand; break;
+        }
+        if (cy == null) { ctx.restore(); return; }
+        ctx.fillStyle = cChipFg;
+        roundRectPath(cx, cy, cw, ch, 4);
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, cx + cw - 4, cy + ch / 2 + 0.5);
+        ctx.restore();
+        axisLabels.push({ x: cx, y: cy, w: cw, h: ch });
+      }
+      function placeFibLabel(txt, yc, color) {
+        ctx.save();
+        ctx.font = '600 9.5px "Noto Sans CJK KR", Pretendard, system-ui, -apple-system, sans-serif';
+        const tw = Math.ceil(ctx.measureText(txt).width);
+        const cw = tw + 10, ch = 14;
+        const cx = Math.max(padL + 2, W - padR - cw - 3);
+        const offs = [0, 14, -14, 28, -28];
+        let cy = null;
+        for (let oi = 0; oi < offs.length; oi++) {
+          const cand = Math.round(yc - ch / 2 + offs[oi]);
+          if (cand < padT + 1 || cand + ch > padT + pH - 1) continue;
+          let hit = false;
+          for (let li = 0; li < chips.length; li++) {
+            const r = chips[li];
+            if (cand < r.y + r.h + 2 && cand + ch > r.y - 2) { hit = true; break; }
+          }
+          if (!hit) {
+            for (let li = 0; li < fibLabels.length; li++) {
+              const r = fibLabels[li];
+              if (cand < r.y + r.h + 2 && cand + ch > r.y - 2) { hit = true; break; }
+            }
+          }
+          if (hit) continue;
+          cy = cand; break;
+        }
+        if (cy == null) { ctx.restore(); return; }
+        ctx.fillStyle = cChipFg;
+        roundRectPath(cx, cy, cw, ch, 4);
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, cx + 5, cy + ch / 2 + 0.5);
+        ctx.restore();
+        fibLabels.push({ x: cx, y: cy, w: cw, h: ch });
+      }
+      if (showTrend) {
+        const cSR = isDarkUi ? '#FBBF24' : '#B45309';
+        for (let i = 0; i < ov.levels.length; i++) {
+          const y = yOf(ov.levels[i].level);
+          if (y < padT || y > padT + pH) continue;
+          placeAxisLabel(fmtPrice(ov.levels[i].level), y, cSR);
+        }
+      }
+      if (showFibo && ov.fib) {
+        const cFib = isDarkUi ? '#C4B5FD' : '#6D28D9';
+        const cFibEdge = isDarkUi ? '#67E8F9' : '#0E7490';
+        // 되돌림 방향 태그 (왼쪽 위)
+        const dirTxt = ov.fib.up ? '피보 상승 되돌림 (저→고)' : '피보 하락 되돌림 (고→저)';
+        ctx.save();
+        ctx.font = '600 9.5px "Noto Sans CJK KR", Pretendard, system-ui, -apple-system, sans-serif';
+        const dw = Math.ceil(ctx.measureText(dirTxt).width) + 10;
+        const dx = padL + 3, dy = padT + 3, dh = 14;
+        ctx.fillStyle = cChipFg;
+        roundRectPath(dx, dy, dw, dh, 4);
+        ctx.fill();
+        ctx.fillStyle = cFibEdge;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(dirTxt, dx + 5, dy + dh / 2 + 0.5);
+        ctx.restore();
+        // 레벨 라벨 (높은 가격 → 낮은 가격 순으로 배치)
+        const ordered = ov.fib.levels.slice().sort((a, b) => b.price - a.price);
+        for (let i = 0; i < ordered.length; i++) {
+          const lv = ordered[i];
+          const y = yOf(lv.price);
+          if (y < padT || y > padT + pH) continue;
+          const edge = (lv.l === 0 || lv.l === 1);
+          placeFibLabel(String(lv.l) + ' · ' + fmtPrice(lv.price), y, edge ? cFibEdge : cFib);
+        }
       }
     }
 
@@ -2614,6 +2982,24 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
   $('atrToggleBtn').addEventListener('click', () => {
     showAtr = !showAtr;
     lsSet(LS.ATR, showAtr ? '1' : '0');
+    renderChips();
+    if (chartPayload) drawChart(chartPayload);
+  });
+  $('trendToggleBtn').addEventListener('click', () => {
+    showTrend = !showTrend;
+    lsSet(LS.TREND, showTrend ? '1' : '0');
+    renderChips();
+    if (chartPayload) drawChart(chartPayload);
+  });
+  $('fiboToggleBtn').addEventListener('click', () => {
+    showFibo = !showFibo;
+    lsSet(LS.FIBO, showFibo ? '1' : '0');
+    renderChips();
+    if (chartPayload) drawChart(chartPayload);
+  });
+  $('channelToggleBtn').addEventListener('click', () => {
+    showChannel = !showChannel;
+    lsSet(LS.CHANNEL, showChannel ? '1' : '0');
     renderChips();
     if (chartPayload) drawChart(chartPayload);
   });
