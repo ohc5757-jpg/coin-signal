@@ -1,0 +1,20 @@
+{
+  "name": "BB15 스캐너",
+  "short_name": "BB15",
+  "description": "비트겟 USDT 선물 15분봉 볼린저밴드 상·하단 터치 스캐너",
+  "lang": "ko",
+  "start_url": "./bb15m.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "icons": [
+    {
+      "src": "./bb15m-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
