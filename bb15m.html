@@ -379,7 +379,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     '4h': { pages: 1, bars: 180 },
     '1d': { pages: 2, bars: 180 },
     '1w': { pages: 6, bars: 70 },
-    '1M': { pages: 8, bars: 26 }
+    '1M': { pages: 16, bars: 52 }
   };
   const MTF_TF = ['1H', '4H', '1D', '1W'];
   const MTF_TTL = { '1H': 900, '4H': 2700, '1D': 10800, '1W': 21600 };
@@ -1156,6 +1156,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     }
     const span = (maxP - minP) || (maxP * 0.01) || 1;
     minP -= span * 0.05;
+    if (minP < 0) minP = 0;
     maxP += span * 0.05;
 
     const xOf = (i) => padL + (i + 0.5) * (plotW / n);
