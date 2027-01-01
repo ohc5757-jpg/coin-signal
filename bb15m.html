@@ -361,6 +361,67 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
 .alarm-toast-list { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
 .alarm-toast-item { appearance: none; border: 0; background: var(--pick-bg); color: var(--pick); border-radius: 999px; height: 36px; padding: 0 12px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; white-space: nowrap; }
 .alarm-toast-item b { font-weight: 800; margin-right: 4px; }
+
+/* 🔥 1H추세 */
+.tf-btn.active-h1 { background: #F97316; color: #fff; }
+.chip-1h .chip-count { background: rgba(249, 115, 22, 0.16); color: #C2410C; }
+.chip.active-1h { background: #F97316; color: #fff; }
+.chip.active-1h .chip-count { background: rgba(0, 0, 0, 0.16); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  .chip-1h .chip-count { background: rgba(251, 146, 60, 0.18); color: #FDBA74; }
+}
+#h1Card { display: none; }
+body.tab-h1 #h1Card { display: block; }
+body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h1 #listToolbar, body.tab-h1 #pickCard { display: none !important; }
+.h1-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; margin-bottom: 4px; }
+.h1-title { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+.h1-sub { font-size: 11.5px; color: var(--quiet); }
+.h1-progress { margin: 6px 0 8px; }
+.h1-progress-txt { font-size: 12px; font-weight: 600; color: var(--quiet); }
+.h1-progress-bar { margin-top: 5px; height: 6px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.h1-progress-fill { height: 100%; width: 0%; background: #F97316; border-radius: 999px; transition: width 150ms linear; }
+.h1-section-title { display: flex; align-items: center; gap: 6px; margin: 12px 0 6px; font-size: 13px; font-weight: 800; color: var(--text); }
+.h1-n { font-size: 11px; font-weight: 800; color: var(--quiet); background: var(--fill); border-radius: 999px; padding: 1px 8px; line-height: 17px; }
+.h1-list { display: flex; flex-direction: column; gap: 6px; }
+.h1-item { background: var(--fill); border-radius: 14px; padding: 10px 12px; cursor: pointer; min-width: 0; }
+.h1-item:active { transform: scale(0.99); }
+.h1-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.h1-sym { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; margin-right: 2px; }
+.h1-badge { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap; line-height: 1.35; }
+.h1-b-long { background: var(--fwd-bg); color: var(--fwd); }
+.h1-b-short { background: var(--up-bg); color: var(--up); }
+.h1-b-dlong { background: rgba(8, 145, 178, 0.16); color: #0E7490; }
+.h1-b-dshort { background: rgba(219, 39, 119, 0.14); color: #BE185D; }
+.h1-b-wlong { background: rgba(56, 189, 248, 0.16); color: #0369A1; }
+.h1-b-wshort { background: rgba(244, 63, 94, 0.14); color: #BE123C; }
+@media (prefers-color-scheme: dark) {
+  .h1-b-dlong { background: rgba(34, 211, 238, 0.16); color: #22D3EE; }
+  .h1-b-dshort { background: rgba(244, 114, 182, 0.16); color: #F472B6; }
+  .h1-b-wlong { background: rgba(56, 189, 248, 0.18); color: #7DD3FC; }
+  .h1-b-wshort { background: rgba(251, 113, 133, 0.18); color: #FDA4AF; }
+}
+.h1-dir { font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 999px; white-space: nowrap; margin-left: auto; }
+.h1-dir-up { background: var(--fwd-bg); color: var(--fwd); }
+.h1-dir-dn { background: var(--up-bg); color: var(--up); }
+.h1-meta { margin-top: 5px; font-size: 12px; color: var(--quiet); line-height: 1.4; }
+.h1-grid { margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--card); border-radius: 10px; padding: 8px 9px; }
+.h1-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.h1-k { font-size: 10.5px; font-weight: 600; color: var(--quiet); white-space: nowrap; }
+.h1-v { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.h1-v-sl { color: #E11D48; }
+.h1-v-tp { color: #16A34A; }
+@media (prefers-color-scheme: dark) {
+  .h1-v-sl { color: #FB7185; }
+  .h1-v-tp { color: #4ADE80; }
+}
+.h1-foot { margin-top: 7px; display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; }
+.h1-link { display: inline-flex; align-items: center; height: 30px; padding: 0 11px; border-radius: 999px; background: var(--card); color: var(--text); font-size: 12px; font-weight: 700; text-decoration: none; }
+.h1-link:active { transform: scale(0.96); }
+.h1-tap { font-size: 11px; color: var(--quiet); }
+.h1-empty { padding: 16px 8px; text-align: center; font-size: 13px; color: var(--quiet); line-height: 1.5; }
+.h1-retry { appearance: none; border: 0; background: var(--key); color: var(--on-key); border-radius: 999px; height: 36px; padding: 0 14px; font-family: inherit; font-weight: 700; font-size: 13px; margin-top: 8px; cursor: pointer; }
+.h1-legend { flex-basis: 100%; font-size: 11.5px; color: var(--quiet); font-weight: 600; display: none; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
+.h1-legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 </style>
 </head>
 <body>
@@ -436,6 +497,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       <button type="button" class="tf-btn active-trend" id="trendToggleBtn">추세선 ON</button>
       <button type="button" class="tf-btn" id="fiboToggleBtn">피보</button>
       <button type="button" class="tf-btn" id="channelToggleBtn">채널</button>
+      <button type="button" class="tf-btn" id="h1TrendToggleBtn">1H추세</button>
     </div>
 
     <div class="canvas-box" id="canvasBox">
@@ -452,11 +514,12 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
         <span class="dot-i"><span class="sw" style="background:#F97316"></span>VWAP(점선)</span>
       </div>
       <span id="chartTrendInfo"></span>
+      <div class="h1-legend" id="h1Legend"><span><i style="background:#38bdf8"></i>1H추세 EMA20</span><span><i style="background:#f59e0b"></i>EMA50</span><span><i style="background:#a855f7"></i>EMA200</span><span>▲▼ 확정신호 · TP/SL 점선</span></div>
     </div>
     <div class="ind-readout" id="indReadout"></div>
   </section>
 
-  <section class="card" aria-label="요약">
+  <section class="card" id="kpiCard" aria-label="요약">
     <div class="kpi-grid">
       <button type="button" class="kpi" data-jump="up"><span class="kpi-label">상단 터치</span><span class="kpi-val c-up" id="kUp">-</span></button>
       <button type="button" class="kpi" data-jump="lo"><span class="kpi-label">하단 터치</span><span class="kpi-val c-lo" id="kLo">-</span></button>
@@ -470,6 +533,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     <div class="strip" id="filterStrip">
       <button type="button" class="chip chip-pick" data-filter="pick">⭐ 추천 <span class="chip-count" id="pickCount">0</span></button>
       <button type="button" class="chip chip-div" data-filter="div">다이버 <span class="chip-count" id="divCount">0</span></button>
+      <button type="button" class="chip chip-1h" data-filter="h1">🔥 1H추세 <span class="chip-count" id="h1Count">0</span></button>
       <button type="button" class="chip active" data-filter="all">전체</button>
       <button type="button" class="chip" data-filter="forward">순방향</button>
       <button type="button" class="chip" data-filter="reverse">역방향</button>
@@ -477,7 +541,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       <button type="button" class="chip" data-filter="up">상단</button>
       <button type="button" class="chip" data-filter="lo">하단</button>
     </div>
-    <div class="toolbar">
+    <div class="toolbar" id="listToolbar">
       <div style="display:flex;align-items:center;gap:8px;min-width:0">
         <button type="button" class="chip" id="cryptoOnlyBtn" style="height:36px;padding:0 12px;font-size:12px">코인만</button>
         <span class="count-note" id="countNote">0건</span>
@@ -492,12 +556,27 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     </div>
   </div>
 
+  <section class="card h1-card" id="h1Card" aria-label="1H추세">
+    <div class="h1-head">
+      <span class="h1-title">🔥 1H추세</span>
+      <span class="h1-sub" id="h1Sub">비트겟 USDT 선물 $1M+ · 직전 마감 1시간봉 기준</span>
+    </div>
+    <div class="h1-progress" id="h1Progress" style="display:none">
+      <div class="h1-progress-txt" id="h1ProgressTxt">1H 스캔 준비 중...</div>
+      <div class="h1-progress-bar"><div class="h1-progress-fill" id="h1ProgressFill"></div></div>
+    </div>
+    <div class="h1-section-title"><span>✅ 확정 신호</span><span class="h1-n" id="h1SigCount">0</span></div>
+    <div class="h1-list" id="h1SigList"></div>
+    <div class="h1-section-title"><span>⏳ 눌림 대기 (EMA20 근접)</span><span class="h1-n" id="h1WaitCount">0</span></div>
+    <div class="h1-list" id="h1WaitList"></div>
+  </section>
+
   <section class="card" id="repeatCard" style="display:none">
     <h2 class="card-title"><span>연속 · 중복 터치</span><span class="meta" id="repeatMeta"></span></h2>
     <div class="list" id="repeatList"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="mainCard">
     <h2 class="card-title"><span id="listTitle">터치 종목 전체</span><span class="meta">탭하면 상단 큰 차트 전환</span></h2>
     <div class="list" id="mainList"><div class="empty">데이터를 불러오는 중이에요...</div></div>
   </section>
@@ -509,6 +588,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     추세 배지는 각 타임프레임의 EMA20 vs EMA60 기준입니다(`1W` · `1D` · `4h` · `1h` · `15m`). 순방향은 15분봉 추세 기준.<br>
     <b>지표</b>: 거래량(20MA 선 · 2배 이상 급증 봉 강조) · VWAP(장중 UTC 00:00 리셋, 일/주/월 20봉 롤링) · ATR(14) 1.5배 손절 참고. 차트 위 토글로 켜고 끌 수 있어요.<br>
     <b>자동 추세선</b>: 최근 봉의 스윙 고점·저점(좌우 3봉 피벗) 중 가장 잘 맞는 저항선(빨강)·지지선(초록)과 수평 지지/저항 2개(주황 점선). <b>피보</b>는 창 안의 최고·최저 스윙 기준 되돌림(0·0.236·0.382·0.5·0.618·0.786·1), <b>채널</b>은 가장 강한 추세선과 평행한 반대편 극값 채널이에요. 모두 자동 계산이며 차트 위 버튼으로 켜고 끌 수 있어요.<br>
+    <b>🔥 1H추세</b>: 비트겟 USDT 선물 $1M+ 코인(주식·ETF 연동 제외)을 직전 마감 1시간봉으로 계산해요. <b>▲ 1H눌림 롱</b> = EMA20&gt;EMA50&gt;EMA200 정배열 + 저가가 EMA20 부근(0.3%) 터치 + EMA20 위 양봉 마감 / <b>▼ 1H눌림 숏</b> = 역배열 + 고가가 EMA20 부근 터치 + EMA20 아래 음봉 마감 / <b>◆ 돈치안 돌파</b> = 직전 20봉 최고가(최저가) 돌파 + 거래량 1.5배. SL 1×ATR14·TP 2×ATR14는 참고값이며 수익을 보장하지 않아요. <b>⏳ 눌림 대기</b>는 같은 추세 정렬에서 종가가 EMA20 ±0.8% 안에 다가온 종목이에요. 차트의 <b>1H추세</b> 버튼을 켜면 EMA20(하늘)·EMA50(주황)·EMA200(보라) 선, 확정 신호 봉 ▲▼ 마커, 최근 신호의 TP/SL 점선이 표시돼요.<br>
     데이터는 비트겟 공개 API에서 브라우저가 직접 불러오며, 연속·중복 기록은 이 기기에 저장됩니다.
   </p>
 </div>
@@ -543,14 +623,17 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     '5m': { pages: 1, bars: 180 },
     '15m': { pages: 1, bars: 180 },
     '30m': { pages: 1, bars: 180 },
-    '1h': { pages: 1, bars: 180 },
-    '4h': { pages: 1, bars: 180 },
-    '1d': { pages: 2, bars: 180 },
+    '1h': { pages: 2, bars: 250 },
+    '4h': { pages: 2, bars: 250 },
+    '1d': { pages: 2, bars: 250 },
     '1w': { pages: 6, bars: 70 },
     '1M': { pages: 16, bars: 52 }
   };
   const MTF_TF = ['1H', '4H', '1D', '1W'];
   const MTF_TTL = { '1H': 900, '4H': 2700, '1D': 10800, '1W': 21600 };
+  const H1_SLOT_MS = 60 * 60 * 1000;
+  const H1_CONCURRENCY = 5;
+  const TF_MS = { '1m': 60000, '3m': 180000, '5m': 300000, '15m': 900000, '30m': 1800000, '1h': 3600000, '4h': 14400000, '1d': 86400000, '1w': 604800000, '1M': 28 * 86400000 };
   const LS = {
     FILTER: 'bb15m_filter',
     CRYPTO: 'bb15m_crypto_only',
@@ -567,7 +650,9 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     ATR: 'bb15m_show_atr',
     TREND: 'bb15m_show_trend',
     FIBO: 'bb15m_show_fibo',
-    CHANNEL: 'bb15m_show_channel'
+    CHANNEL: 'bb15m_show_channel',
+    H1_TREND: 'bb15m_h1_trend',
+    H1_CACHE: 'bb15m_h1_cache_v1'
   };
   const STOCK_ETF_METALS = new Set([
     'AAPLUSDT', 'AMZNUSDT', 'AMDUSDT', 'AVGOUSDT', 'BMNRUSDT', 'BZUSDT',
@@ -614,6 +699,12 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
   let showTrend = lsGet(LS.TREND) !== '0';
   let showFibo = lsGet(LS.FIBO) === '1';
   let showChannel = lsGet(LS.CHANNEL) === '1';
+  let showH1Trend = lsGet(LS.H1_TREND) === '1';
+  let h1Data = null;
+  let h1Loading = false;
+  let h1Err = false;
+  let h1Seq = 0;
+  let h1LastAttempt = 0;
   let lastAlertedTs = parseInt(lsGet(LS.LAST_ALERT) || '0', 10) || 0;
   let audioCtx = null;
   let toastTimer = null;
@@ -1355,21 +1446,31 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     const haAll = computeHA(parsed);
     const e20s = [];
     const e60s = [];
+    const e50s = [];
+    const e200s = [];
     const bbUp = [];
     const bbMid = [];
     const bbLo = [];
     const k20 = 2 / 21;
     const k60 = 2 / 61;
+    const k50 = 2 / 51;
+    const k200 = 2 / 201;
     let v20 = closes[0];
     let v60 = closes[0];
+    let v50 = closes[0];
+    let v200h = closes[0];
     for (let i = 0; i < closes.length; i++) {
       const c = closes[i];
       if (i > 0) {
         v20 = c * k20 + v20 * (1 - k20);
         v60 = c * k60 + v60 * (1 - k60);
+        v50 = c * k50 + v50 * (1 - k50);
+        v200h = c * k200 + v200h * (1 - k200);
       }
       e20s.push(v20);
       e60s.push(v60);
+      e50s.push(v50);
+      e200s.push(v200h);
       if (i >= 19) {
         let sum = 0;
         for (let k = i - 19; k <= i; k++) sum += closes[k];
@@ -1401,6 +1502,26 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     const divs = [];
     if (divRes && divRes.bull) divs.push({ type: 'bull', i1: divRes.bull.i1, i2: divRes.bull.i2, p1: divRes.bull.p1, p2: divRes.bull.p2, r1: roundTo(divRes.bull.r1, 1), r2: roundTo(divRes.bull.r2, 1) });
     if (divRes && divRes.bear) divs.push({ type: 'bear', i1: divRes.bear.i1, i2: divRes.bear.i2, p1: divRes.bear.p1, p2: divRes.bear.p2, r1: roundTo(divRes.bear.r1, 1), r2: roundTo(divRes.bear.r2, 1) });
+    // ===== 🔥 1H추세 오버레이: 확정 신호 봉 마커 + 최근 신호 TP/SL =====
+    const tfMs = TF_MS[tf] || H1_SLOT_MS;
+    const nowChk = Date.now();
+    const atrFull = calcATRSeries(parsed, 14);
+    const indFull = { e20: e20s, e50: e50s, e200: e200s };
+    const h1Markers = [];
+    for (let j = 20; j < parsed.length; j++) {
+      const bb = parsed[j];
+      const barClosed = (j < parsed.length - 1) || (bb.ts + tfMs <= nowChk);
+      if (!barClosed) continue;
+      const sigH = evalH1Signal(parsed, indFull, j, 199);
+      if (!sigH) continue;
+      const atrJ = atrFull[j];
+      const tpJ = atrJ != null ? (sigH.dir === 'long' ? bb.c + 2 * atrJ : bb.c - 2 * atrJ) : null;
+      const slJ = atrJ != null ? (sigH.dir === 'long' ? bb.c - atrJ : bb.c + atrJ) : null;
+      const mi = j - fromIdx;
+      if (mi < 0 || mi >= n) continue;
+      h1Markers.push({ i: mi, dir: sigH.dir, kind: sigH.kind, label: h1LabelText(sigH.kind, sigH.dir), close: bb.c, tp: tpJ, sl: slJ });
+    }
+    const h1Last = h1Markers.length ? h1Markers[h1Markers.length - 1] : null;
     return {
       symbol: sym,
       tf: tf,
@@ -1411,6 +1532,11 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       ha_bars: haAll.slice(-n),
       e20: e20s.slice(-n),
       e60: e60s.slice(-n),
+      h1_ema50: e50s.slice(-n),
+      h1_ema200: e200s.slice(-n),
+      ema200_ok: parsed.length >= 200,
+      h1_markers: h1Markers,
+      h1_last: h1Last,
       bb_up: bbUp.slice(-n),
       bb_mid: bbMid.slice(-n),
       bb_lo: bbLo.slice(-n),
@@ -1529,7 +1655,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
   function renderChips() {
     document.querySelectorAll('#filterStrip .chip').forEach((btn) => {
       const f = btn.dataset.filter;
-      btn.className = 'chip' + (f === 'pick' ? ' chip-pick' : (f === 'div' ? ' chip-div' : ''));
+      btn.className = 'chip' + (f === 'pick' ? ' chip-pick' : (f === 'div' ? ' chip-div' : (f === 'h1' ? ' chip-1h' : '')));
       if (f === filter) {
         if (f === 'forward') btn.classList.add('active-fwd');
         else if (f === 'reverse') btn.classList.add('active-rev');
@@ -1537,6 +1663,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
         else if (f === 'lo') btn.classList.add('active-lo');
         else if (f === 'pick') btn.classList.add('active-pick');
         else if (f === 'div') btn.classList.add('active-div');
+        else if (f === 'h1') btn.classList.add('active-1h');
         else btn.classList.add('active');
       }
     });
@@ -1567,6 +1694,13 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     const chanBtn = $('channelToggleBtn');
     chanBtn.className = showChannel ? 'tf-btn active-chan' : 'tf-btn';
     chanBtn.textContent = showChannel ? '채널 ON' : '채널';
+    const h1Btn = $('h1TrendToggleBtn');
+    if (h1Btn) {
+      h1Btn.className = showH1Trend ? 'tf-btn active-h1' : 'tf-btn';
+      h1Btn.textContent = showH1Trend ? '1H추세 ON' : '1H추세';
+    }
+    const h1Leg = $('h1Legend');
+    if (h1Leg) h1Leg.style.display = showH1Trend ? 'flex' : 'none';
     $('cryptoOnlyBtn').className = cryptoOnly ? 'chip active' : 'chip';
     $('sortSelect').value = sortBy;
   }
@@ -1719,6 +1853,12 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     const bbLo = cp.bb_lo.slice(start, end);
     const e20 = cp.e20.slice(start, end);
     const e60 = cp.e60.slice(start, end);
+    const h1On = !!showH1Trend && Array.isArray(cp.h1_ema50);
+    const h1e20 = h1On ? cp.e20.slice(start, end) : null;
+    const h1e50 = h1On ? cp.h1_ema50.slice(start, end) : null;
+    const h1e200 = (h1On && cp.ema200_ok) ? cp.h1_ema200.slice(start, end) : null;
+    const h1Markers = (h1On && cp.h1_markers) ? cp.h1_markers : null;
+    const h1Last = (h1On && cp.h1_last) ? cp.h1_last : null;
     const n = bars.length;
 
     const cs = getComputedStyle(document.documentElement);
@@ -1752,8 +1892,15 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       if (bbUp[i] != null) maxP = Math.max(maxP, bbUp[i]);
       if (e20[i] != null) { minP = Math.min(minP, e20[i]); maxP = Math.max(maxP, e20[i]); }
       if (e60[i] != null) { minP = Math.min(minP, e60[i]); maxP = Math.max(maxP, e60[i]); }
+      if (h1e20 && h1e20[i] != null) { minP = Math.min(minP, h1e20[i]); maxP = Math.max(maxP, h1e20[i]); }
+      if (h1e50 && h1e50[i] != null) { minP = Math.min(minP, h1e50[i]); maxP = Math.max(maxP, h1e50[i]); }
+      if (h1e200 && h1e200[i] != null) { minP = Math.min(minP, h1e200[i]); maxP = Math.max(maxP, h1e200[i]); }
       if (vwap && vwap[i] != null) { minP = Math.min(minP, vwap[i]); maxP = Math.max(maxP, vwap[i]); }
       maxV = Math.max(maxV, bars[i].v);
+    }
+    if (h1Last && h1Last.tp != null && h1Last.sl != null) {
+      minP = Math.min(minP, h1Last.sl, h1Last.tp);
+      maxP = Math.max(maxP, h1Last.sl, h1Last.tp);
     }
     const span = (maxP - minP) || (maxP * 0.01) || 1;
     minP -= span * 0.05;
@@ -1850,6 +1997,11 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     drawLine(bbMid, '#9AA0A8', 1.0, [3, 3]);
     drawLine(e20, '#F59E0B', 1.35);
     drawLine(e60, '#A855F7', 1.35);
+    if (h1On) {
+      if (h1e20) drawLine(h1e20, '#38bdf8', 1.6);
+      if (h1e50) drawLine(h1e50, '#f59e0b', 1.6);
+      if (h1e200) drawLine(h1e200, '#a855f7', 1.6);
+    }
     if (showVwap && vwap) drawLine(vwap, '#F97316', 1.5, [5, 4]);
 
     // 자동 평행 채널 밴드(캔들 아래에 은은한 반투명 채움)
@@ -1936,6 +2088,48 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       ctx.fillText('거래량', W - padR + 5, vTop + 10);
       ctx.fillText('20MA', W - padR + 5, vTop + 21);
       ctx.restore();
+    }
+
+    // ===== 🔥 1H추세: 최근 확정 신호 TP(2×ATR)·SL(1×ATR) 점선 + 확정 신호 봉 ▲▼ 마커 =====
+    if (h1On) {
+      if (h1Last && h1Last.tp != null && h1Last.sl != null) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, padT, plotW, pH);
+        ctx.clip();
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        const yTp = Math.round(yOf(h1Last.tp)) + 0.5;
+        const ySl = Math.round(yOf(h1Last.sl)) + 0.5;
+        ctx.strokeStyle = '#22c55e';
+        ctx.beginPath(); ctx.moveTo(padL, yTp); ctx.lineTo(W - padR, yTp); ctx.stroke();
+        ctx.strokeStyle = '#f43f5e';
+        ctx.beginPath(); ctx.moveTo(padL, ySl); ctx.lineTo(W - padR, ySl); ctx.stroke();
+        ctx.restore();
+      }
+      if (h1Markers) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, padT, plotW, pH);
+        ctx.clip();
+        for (let mi = 0; mi < h1Markers.length; mi++) {
+          const mk = h1Markers[mi];
+          const xi = mk.i - start;
+          if (xi < 0 || xi >= n) continue;
+          const xx = xOf(xi);
+          const mb = bars[xi];
+          if (mk.dir === 'long') {
+            const ty = Math.min(padT + pH - 3, yOf(mb.l) + 15);
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath(); ctx.moveTo(xx, ty - 8); ctx.lineTo(xx - 5, ty); ctx.lineTo(xx + 5, ty); ctx.closePath(); ctx.fill();
+          } else {
+            const ty = Math.max(padT + 3, yOf(mb.h) - 15);
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath(); ctx.moveTo(xx, ty + 8); ctx.lineTo(xx - 5, ty); ctx.lineTo(xx + 5, ty); ctx.closePath(); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
     }
 
     // ===== 자동 추세선 · S/R · 피보나치 · 채널 테두리 (가격 패널 안으로 클립) =====
@@ -2192,6 +2386,63 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
           if (vy > chips[si].y - 13 && vy < chips[si].y + chips[si].h + 13) { overlap = true; break; }
         }
         drawChip('VWAP', vy, '#EA580C', true, overlap ? (W - padR - 40) : null);
+      }
+    }
+    if (h1On) {
+      const drawH1Chip = (txt, anchorY, color, above, centerX) => {
+        ctx.save();
+        ctx.font = '700 9.5px "Noto Sans CJK KR", Pretendard, system-ui, -apple-system, sans-serif';
+        const tw = Math.ceil(ctx.measureText(txt).width);
+        const cw = tw + 8, ch = 14;
+        const cx = (centerX == null)
+          ? Math.max(padL + 2, W - padR - cw - 2)
+          : Math.max(padL + 2, Math.min(W - padR - cw - 2, Math.round(centerX - cw / 2)));
+        const offs = [0, 16, -16, 32, -32, 48, -48];
+        let cy = null;
+        for (let oi = 0; oi < offs.length; oi++) {
+          let cand = (above ? anchorY - ch - 2 : anchorY + 2) + offs[oi];
+          if (cand < padT) cand = (above ? anchorY + 2 : anchorY - ch - 2) + offs[oi];
+          if (cand < padT || cand + ch > padT + pH) continue;
+          let hit = false;
+          for (let li = 0; li < chips.length; li++) {
+            const r = chips[li];
+            if (cand < r.y + r.h + 2 && cand + ch > r.y - 2) { hit = true; break; }
+          }
+          if (hit) continue;
+          cy = Math.round(cand);
+          break;
+        }
+        if (cy == null) cy = Math.max(padT, Math.min(padT + pH - ch, Math.round(above ? anchorY - ch - 2 : anchorY + 2)));
+        ctx.fillStyle = cChipFg;
+        const rr = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx + rr, cy);
+        ctx.lineTo(cx + cw - rr, cy);
+        ctx.quadraticCurveTo(cx + cw, cy, cx + cw, cy + rr);
+        ctx.lineTo(cx + cw, cy + ch - rr);
+        ctx.quadraticCurveTo(cx + cw, cy + ch, cx + cw - rr, cy + ch);
+        ctx.lineTo(cx + rr, cy + ch);
+        ctx.quadraticCurveTo(cx, cy + ch, cx, cy + ch - rr);
+        ctx.lineTo(cx, cy + rr);
+        ctx.quadraticCurveTo(cx, cy, cx + rr, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, cx + 4, cy + ch / 2 + 0.5);
+        ctx.restore();
+        chips.push({ x: cx, y: cy, w: cw, h: ch });
+      };
+      if (h1Last && h1Last.tp != null) drawH1Chip('TP 2×ATR ' + fmtPrice(h1Last.tp), yOf(h1Last.tp), '#16a34a', true);
+      if (h1Last && h1Last.sl != null) drawH1Chip('SL 1×ATR ' + fmtPrice(h1Last.sl), yOf(h1Last.sl), '#e11d48', false);
+      if (h1Last) {
+        const xiL = h1Last.i - start;
+        if (xiL >= 0 && xiL < n) {
+          const mbL = bars[xiL];
+          if (h1Last.dir === 'long') drawH1Chip(h1Last.label, Math.min(padT + pH - 3, yOf(mbL.l) + 15), '#16a34a', false, xOf(xiL));
+          else drawH1Chip(h1Last.label, Math.max(padT + 3, yOf(mbL.h) - 15), '#e11d48', true, xOf(xiL));
+        }
       }
     }
 
@@ -2504,8 +2755,19 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     $('chartMsg').textContent = '차트 불러오는 중...';
     $('indReadout').innerHTML = '';
 
+    const h1Info = (filter === 'h1' && h1Data) ? findH1Info(sym) : null;
     const item = data && data.items ? data.items.find((x) => x.symbol === sym) : null;
-    if (item) {
+    if (h1Info && h1Info.type === 'signal') {
+      const hs = h1Info.item;
+      $('chartSub').innerHTML =
+        `<span>${esc(hs.label)} · 1H 마감 기준</span>` +
+        `<span>진입 ${fmtPrice(hs.close)} · SL ${fmtPrice(hs.sl)} · TP ${fmtPrice(hs.tp)}</span>`;
+    } else if (h1Info && h1Info.type === 'wait') {
+      const hw = h1Info.item;
+      $('chartSub').innerHTML =
+        `<span>${hw.dir === 'long' ? '⏳ 롱 대기' : '⏳ 숏 대기'} · EMA20 이격 ${hw.dist >= 0 ? '+' : ''}${hw.dist.toFixed(2)}%</span>` +
+        `<span>직전 1H 마감 ${fmtPrice(hw.close)}</span>`;
+    } else if (item) {
       const sTxt = item.side === 'up' ? '상단' : '하단';
       const aTxt = item.align === 'forward' ? '순방향' : '역방향';
       $('chartSub').innerHTML =
@@ -2577,8 +2839,345 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     list.appendChild(frag);
   }
 
+  // ===== 🔥 1H추세 (직전 마감 1시간봉 기준 눌림·돈치안 돌파) =====
+  function latestClosed1HSlot(nowMs) { return (Math.floor(nowMs / H1_SLOT_MS) - 1) * H1_SLOT_MS; }
+  function fmtH1Range(ts) {
+    const a = kstParts(ts);
+    const b = kstParts(ts + H1_SLOT_MS);
+    return pad2(a.mo) + '/' + pad2(a.da) + ' ' + pad2(a.hh) + ':00~' + pad2(b.hh) + ':00';
+  }
+  function emaSeries(values, period) {
+    const k = 2 / (period + 1);
+    const out = new Array(values.length);
+    let v = values[0];
+    out[0] = v;
+    for (let i = 1; i < values.length; i++) { v = values[i] * k + v * (1 - k); out[i] = v; }
+    return out;
+  }
+  function h1LabelText(kind, dir) {
+    if (kind === 'pullback') return dir === 'long' ? '▲ 1H눌림 롱' : '▼ 1H눌림 숏';
+    return dir === 'long' ? '◆ 돈치안 돌파 롱' : '◆ 돈치안 돌파 숏';
+  }
+  // 봉(j) 기준 1H추세 확정 신호 판정 — bars·ind.e20/e50/e200 는 마감봉 배열
+  function evalH1Signal(bars, ind, j, minAlignIdx) {
+    if (j < 20) return null;
+    const b = bars[j];
+    const e20 = ind.e20[j], e50 = ind.e50[j], e200 = ind.e200[j];
+    const aligned = j >= (minAlignIdx == null ? 199 : minAlignIdx);
+    const longAlign = aligned && e20 > e50 && e50 > e200;
+    const shortAlign = aligned && e20 < e50 && e50 < e200;
+    let hh = -Infinity, ll = Infinity, vs = 0;
+    for (let k = j - 20; k <= j - 1; k++) {
+      const q = bars[k];
+      if (q.h > hh) hh = q.h;
+      if (q.l < ll) ll = q.l;
+      vs += q.v > 0 ? q.v : 0;
+    }
+    const vAvg = vs / 20;
+    const vol = b.v > 0 ? b.v : 0;
+    const volMult = vAvg > 0 ? vol / vAvg : null;
+    const volOk = volMult != null && volMult >= 1.5;
+    let kind = null, dir = null;
+    if (longAlign && b.l <= e20 * 1.003 && b.c > e20 && b.c > b.o) { kind = 'pullback'; dir = 'long'; }
+    else if (shortAlign && b.h >= e20 * 0.997 && b.c < e20 && b.c < b.o) { kind = 'pullback'; dir = 'short'; }
+    else if (volOk && b.c > hh) { kind = 'donchian'; dir = 'long'; }
+    else if (volOk && b.c < ll) { kind = 'donchian'; dir = 'short'; }
+    if (!kind) return null;
+    return { kind: kind, dir: dir, volMult: volMult };
+  }
+  function loadH1Cache() {
+    try {
+      const r = JSON.parse(lsGet(LS.H1_CACHE) || 'null');
+      if (r && r.slot && Array.isArray(r.signals) && Array.isArray(r.waiting)) return r;
+    } catch (e) {}
+    return null;
+  }
+  function findH1Info(sym) {
+    if (!h1Data) return null;
+    for (let i = 0; i < h1Data.signals.length; i++) if (h1Data.signals[i].symbol === sym) return { type: 'signal', item: h1Data.signals[i] };
+    for (let i = 0; i < h1Data.waiting.length; i++) if (h1Data.waiting[i].symbol === sym) return { type: 'wait', item: h1Data.waiting[i] };
+    return null;
+  }
+  function h1Progress(done, total, label) {
+    const el = $('h1Progress');
+    if (!el) return;
+    el.style.display = 'block';
+    if (label) {
+      $('h1ProgressTxt').textContent = label;
+      $('h1ProgressFill').style.width = '0%';
+      return;
+    }
+    const pct = total > 0 ? Math.round(done / total * 100) : 0;
+    $('h1ProgressTxt').textContent = '1H봉 스캔 ' + done + '/' + total + ' (' + pct + '%)';
+    $('h1ProgressFill').style.width = pct + '%';
+  }
+  function h1HideProgress() {
+    const el = $('h1Progress');
+    if (el) el.style.display = 'none';
+  }
+  function h1FundTxt(fundNum) {
+    const f = typeof fundNum === 'number' ? fundNum : 0;
+    return '펀딩 ' + (f > 0 ? '+' : '') + f.toFixed(3) + '%';
+  }
+  function bindH1Open(el, sym) {
+    el.addEventListener('click', (e) => {
+      const a = e.target && e.target.closest ? e.target.closest('a') : null;
+      if (a) return;
+      openH1Chart(sym);
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const a = e.target && e.target.closest ? e.target.closest('a') : null;
+        if (a) return;
+        e.preventDefault();
+        openH1Chart(sym);
+      }
+    });
+  }
+  function makeH1SignalCard(s) {
+    const el = document.createElement('div');
+    el.className = 'h1-item h1-sig';
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    let badgeCls;
+    if (s.kind === 'pullback') badgeCls = s.dir === 'long' ? 'h1-b-long' : 'h1-b-short';
+    else badgeCls = s.dir === 'long' ? 'h1-b-dlong' : 'h1-b-dshort';
+    const volTxt = s.vol_mult != null ? ' · 거래량 ' + s.vol_mult.toFixed(1) + '×' : '';
+    const qvM = typeof s.qv_m === 'number' ? s.qv_m : 0;
+    el.innerHTML =
+      '<div class="h1-top">' +
+        '<span class="h1-sym">' + esc(s.symbol) + '</span>' +
+        '<span class="h1-badge ' + badgeCls + '">' + esc(s.label) + '</span>' +
+        '<span class="h1-dir ' + (s.dir === 'long' ? 'h1-dir-up' : 'h1-dir-dn') + '">' + (s.dir === 'long' ? '1H▲' : '1H▼') + '</span>' +
+      '</div>' +
+      '<div class="h1-meta">1H 마감 기준' + volTxt + ' · ' + h1FundTxt(s.fund) + ' · $' + qvM.toFixed(1) + 'M</div>' +
+      '<div class="h1-grid">' +
+        '<div class="h1-cell"><span class="h1-k">진입(종가)</span><span class="h1-v">' + fmtPrice(s.close) + '</span></div>' +
+        '<div class="h1-cell"><span class="h1-k">SL (1×ATR)</span><span class="h1-v h1-v-sl">' + fmtPrice(s.sl) + '</span></div>' +
+        '<div class="h1-cell"><span class="h1-k">TP (2×ATR)</span><span class="h1-v h1-v-tp">' + fmtPrice(s.tp) + '</span></div>' +
+      '</div>' +
+      '<div class="h1-foot">' +
+        '<a class="h1-link" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">비트겟 ↗</a>' +
+        '<span class="h1-tap">탭하면 1시간 차트 · 1H추세 ON</span>' +
+      '</div>';
+    bindH1Open(el, s.symbol);
+    return el;
+  }
+  function makeH1WaitItem(s) {
+    const el = document.createElement('div');
+    el.className = 'h1-item h1-wait';
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    const isLong = s.dir === 'long';
+    const distTxt = (s.dist >= 0 ? '+' : '') + s.dist.toFixed(2) + '%';
+    const qvM = typeof s.qv_m === 'number' ? s.qv_m : 0;
+    let meta = 'EMA20 이격 ' + distTxt + ' · 종가 ' + fmtPrice(s.close);
+    if (s.last > 0) meta += ' · 현재 ' + fmtPrice(s.last);
+    meta += ' · ' + h1FundTxt(s.fund) + ' · $' + qvM.toFixed(1) + 'M';
+    el.innerHTML =
+      '<div class="h1-top">' +
+        '<span class="h1-sym">' + esc(s.symbol) + '</span>' +
+        '<span class="h1-badge ' + (isLong ? 'h1-b-wlong' : 'h1-b-wshort') + '">' + (isLong ? '⏳ 롱 대기' : '⏳ 숏 대기') + '</span>' +
+        '<span class="h1-dir ' + (isLong ? 'h1-dir-up' : 'h1-dir-dn') + '">' + (isLong ? '1H▲' : '1H▼') + '</span>' +
+      '</div>' +
+      '<div class="h1-meta">' + meta + '</div>' +
+      '<div class="h1-foot">' +
+        '<a class="h1-link" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">비트겟 ↗</a>' +
+        '<span class="h1-tap">탭하면 1시간 차트 · 1H추세 ON</span>' +
+      '</div>';
+    bindH1Open(el, s.symbol);
+    return el;
+  }
+  function openH1Chart(sym) {
+    if (!sym) return;
+    hideAlarmToast();
+    selectedSym = sym;
+    selectedTf = '1h';
+    showH1Trend = true;
+    lsSet(LS.H1_TREND, '1');
+    renderChips();
+    loadChart(sym, '1h');
+    $('chartCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function renderH1() {
+    const sigList = $('h1SigList');
+    const waitList = $('h1WaitList');
+    if (!sigList || !waitList) return;
+    const cnt = $('h1Count');
+    if (!h1Data) {
+      $('h1Sub').textContent = '비트겟 USDT 선물 $1M+ · 직전 마감 1시간봉 기준';
+      $('h1SigCount').textContent = '0';
+      $('h1WaitCount').textContent = '0';
+      if (cnt) cnt.textContent = '0';
+      if (h1Err) {
+        sigList.innerHTML = '<div class="h1-empty">1H 스캔에 실패했어요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" class="h1-retry" id="h1RetryBtn">다시 시도</button></div>';
+        const rb = $('h1RetryBtn');
+        if (rb) rb.addEventListener('click', () => { h1Err = false; runH1Scan(); });
+      } else {
+        sigList.innerHTML = '<div class="h1-empty">' + (h1Loading ? '1시간봉을 불러오는 중이에요...' : '1H 스캔을 시작해요...') + '</div>';
+      }
+      waitList.innerHTML = '';
+      return;
+    }
+    $('h1Sub').textContent = h1Data.range + ' 1H 마감봉 · 스캔 ' + h1Data.scanned + '/' + h1Data.total_cands + '종' + (h1Data.errs ? ' · 실패 ' + h1Data.errs : '');
+    $('h1SigCount').textContent = h1Data.signals.length;
+    $('h1WaitCount').textContent = h1Data.waiting.length;
+    if (cnt) cnt.textContent = h1Data.signals.length;
+    sigList.innerHTML = '';
+    waitList.innerHTML = '';
+    if (h1Data.signals.length === 0) {
+      sigList.innerHTML = '<div class="h1-empty">직전 1H 마감봉 기준 확정 신호가 없어요.</div>';
+    } else {
+      const frag = document.createDocumentFragment();
+      h1Data.signals.forEach((s) => frag.appendChild(makeH1SignalCard(s)));
+      sigList.appendChild(frag);
+    }
+    if (h1Data.waiting.length === 0) {
+      waitList.innerHTML = '<div class="h1-empty">EMA20 ±0.8% 안에 다가온 대기 종목이 없어요.</div>';
+    } else {
+      const frag2 = document.createDocumentFragment();
+      h1Data.waiting.forEach((s) => frag2.appendChild(makeH1WaitItem(s)));
+      waitList.appendChild(frag2);
+    }
+  }
+  async function runH1Scan() {
+    if (h1Loading) return;
+    h1Loading = true;
+    h1Err = false;
+    h1LastAttempt = Date.now();
+    const seq = ++h1Seq;
+    h1Progress(0, 1, '1H 종목 목록 불러오는 중...');
+    renderH1();
+    try {
+      const tk = await fetchJSON(API_BASE + '/tickers?productType=USDT-FUTURES', 9000);
+      const allTickers = tk.data || [];
+      const cands = [];
+      for (let i = 0; i < allTickers.length; i++) {
+        const t = allTickers[i];
+        const sym = t.symbol || '';
+        const qv = parseFloat(t.usdtVolume || t.quoteVolume || 0) || 0;
+        if (qv >= MIN_QV && sym.length > 4 && sym.slice(-4) === 'USDT' && !STOCK_ETF_METALS.has(sym)) {
+          cands.push({
+            symbol: sym, qv: qv, last: parseFloat(t.lastPr || 0) || 0,
+            chg24: (parseFloat(t.change24h || 0) || 0) * 100,
+            fund: (parseFloat(t.fundingRate || 0) || 0) * 100
+          });
+        }
+      }
+      const total = cands.length;
+      const nowMs = Date.now();
+      let done = 0;
+      let scanned = 0;
+      let errs = 0;
+      let maxTs = 0;
+      const signals = [];
+      const waiting = [];
+      if (seq !== h1Seq) return;
+      h1Progress(0, total);
+      await runPool(cands, H1_CONCURRENCY, async (c) => {
+        try {
+          const url = API_BASE + '/candles?productType=USDT-FUTURES&symbol=' + encodeURIComponent(c.symbol) + '&granularity=1H&limit=250';
+          let j;
+          try { j = await fetchJSON(url, 8000); }
+          catch (e1) { await sleep(700); j = await fetchJSON(url, 8000); }
+          const rows = j.data || [];
+          if (rows.length < 22) return;
+          const bars = parseCandles(rows);
+          const closed = [];
+          for (let i = 0; i < bars.length; i++) {
+            if (bars[i].ts + H1_SLOT_MS <= nowMs) closed.push(bars[i]);
+          }
+          if (closed.length < 21) return;
+          const ts = closed[closed.length - 1].ts;
+          if (ts > maxTs) maxTs = ts;
+          scanned++;
+          const closes = closed.map((b) => b.c);
+          const ind = {
+            e20: emaSeries(closes, 20), e50: emaSeries(closes, 50), e200: emaSeries(closes, 200),
+            atr: calcATRSeries(closed, 14)
+          };
+          const L = closed.length - 1;
+          const b = closed[L];
+          const e20 = ind.e20[L], e50 = ind.e50[L], e200 = ind.e200[L];
+          const atr = ind.atr[L];
+          const sig = evalH1Signal(closed, ind, L, 199);
+          const qvM = roundTo(c.qv / 1e6, 2);
+          const fund = roundTo(c.fund, 4);
+          const chg24 = roundTo(c.chg24, 2);
+          const bitgetUrl = 'https://www.bitget.com/futures/usdt/' + c.symbol;
+          if (sig) {
+            const close = b.c;
+            const tp = atr != null ? (sig.dir === 'long' ? close + 2 * atr : close - 2 * atr) : null;
+            const sl = atr != null ? (sig.dir === 'long' ? close - atr : close + atr) : null;
+            signals.push({
+              symbol: c.symbol, kind: sig.kind, dir: sig.dir, label: h1LabelText(sig.kind, sig.dir),
+              close: close, atr: atr != null ? atr : null, sl: sl, tp: tp,
+              vol_mult: sig.volMult != null ? roundTo(sig.volMult, 2) : null,
+              fund: fund, qv_m: qvM, chg24: chg24, last: c.last, ts: ts, url: bitgetUrl
+            });
+          } else if (closed.length >= 200) {
+            const longA = e20 > e50 && e50 > e200;
+            const shortA = e20 < e50 && e50 < e200;
+            if (longA || shortA) {
+              const closeDist = (b.c / e20 - 1) * 100;
+              if (Math.abs(closeDist) <= 0.8) {
+                const baseP = c.last > 0 ? c.last : b.c;
+                const dist = (baseP / e20 - 1) * 100;
+                waiting.push({
+                  symbol: c.symbol, dir: longA ? 'long' : 'short', close: b.c, last: c.last,
+                  ema20: e20, dist: roundTo(dist, 2), close_dist: roundTo(closeDist, 2),
+                  fund: fund, qv_m: qvM, chg24: chg24, ts: ts, url: bitgetUrl
+                });
+              }
+            }
+          }
+        } catch (e) {
+          errs++;
+        } finally {
+          done++;
+          if (done % 5 === 0 || done === total) { if (seq === h1Seq) h1Progress(done, total); }
+        }
+      });
+      if (seq !== h1Seq) return;
+      if (!maxTs) throw new Error('No 1H candles');
+      signals.sort((a, b2) => ((a.kind === 'pullback' ? 0 : 1) - (b2.kind === 'pullback' ? 0 : 1)) || ((b2.qv_m || 0) - (a.qv_m || 0)));
+      waiting.sort((a, b2) => Math.abs(a.dist) - Math.abs(b2.dist));
+      const payload = {
+        slot: maxTs, range: fmtH1Range(maxTs), at: Date.now(),
+        scanned: scanned, total_cands: total, errs: errs,
+        signals: signals, waiting: waiting.slice(0, 60)
+      };
+      h1Data = payload;
+      try { lsSet(LS.H1_CACHE, JSON.stringify(payload)); } catch (e) {}
+    } catch (e) {
+      if (seq === h1Seq) h1Err = true;
+    } finally {
+      if (seq === h1Seq) {
+        h1Loading = false;
+        h1HideProgress();
+        renderH1();
+      }
+    }
+  }
+  function ensureH1() {
+    if (!h1Data) h1Data = loadH1Cache();
+    const slot = latestClosed1HSlot(Date.now());
+    if (h1Data && h1Data.slot === slot) { renderH1(); return; }
+    if (h1Loading) { renderH1(); return; }
+    if (h1Err && (Date.now() - h1LastAttempt) < 30000) { renderH1(); return; }
+    runH1Scan();
+  }
+  function syncTabView() {
+    const isH1 = filter === 'h1';
+    document.body.classList.toggle('tab-h1', isH1);
+    const card = $('h1Card');
+    if (card) card.style.display = isH1 ? 'block' : 'none';
+    if (isH1) renderH1();
+  }
+
   function render() {
     renderChips();
+    syncTabView();
     if (!data || !data.items) return;
 
     const c = data.counts || {};
@@ -2632,6 +3231,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       selectedSym = applySort(data.items)[0].symbol;
       loadChart(selectedSym, selectedTf);
     }
+    if (filter === 'h1') ensureH1();
   }
 
   // ===== 🔔 알람 =====
@@ -2870,6 +3470,10 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
       lastAutoSlot = curClosedSlot;
       autoRefreshForSlot(curClosedSlot);
     }
+    // 1H추세 탭: 1시간봉이 새로 마감되면 자동 재스캔
+    if (filter === 'h1' && !h1Loading && h1Data && h1Data.slot && h1Data.slot < ((Math.floor(now / H1_SLOT_MS) - 1) * H1_SLOT_MS)) {
+      ensureH1();
+    }
   }
 
   // ===== 차트 팬·줌 =====
@@ -3003,12 +3607,21 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     renderChips();
     if (chartPayload) drawChart(chartPayload);
   });
+  $('h1TrendToggleBtn').addEventListener('click', () => {
+    showH1Trend = !showH1Trend;
+    lsSet(LS.H1_TREND, showH1Trend ? '1' : '0');
+    renderChips();
+    if (chartPayload) drawChart(chartPayload);
+  });
 
   document.querySelectorAll('#filterStrip .chip').forEach((btn) => {
     btn.addEventListener('click', () => {
       filter = btn.dataset.filter;
       ssSet(LS.FILTER, filter);
-      render();
+      renderChips();
+      syncTabView();
+      if (data) render();
+      if (filter === 'h1') ensureH1();
     });
   });
   document.querySelectorAll('#tfStrip .tf-btn').forEach((btn) => {
@@ -3085,11 +3698,13 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line
     } else if (chartPayload) {
       drawChart(chartPayload);
     }
+    if (filter === 'h1') ensureH1();
   });
 
   // ===== 시작 =====
   function boot() {
     loadTrendCache();
+    h1Data = loadH1Cache();
     const cached = loadLastScan();
     const targetTs = latestClosedSlot(Date.now());
     const cachedOk = cached && cached.candle_ts > 0 && Array.isArray(cached.items);
