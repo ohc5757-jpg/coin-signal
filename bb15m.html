@@ -463,6 +463,47 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
 .btc-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 800; padding: 5px 9px; border-radius: 999px; background: var(--pick-bg); color: var(--pick); white-space: nowrap; line-height: 1.3; }
 .btc-chip b { font-weight: 900; }
 .btc-chip[hidden] { display: none; }
+.btc-mini-btn {
+  appearance: none; border: 0; font-family: inherit; font-size: 13px; font-weight: 800;
+  height: 36px; padding: 0 13px; border-radius: 999px; background: var(--fill); color: var(--text);
+  cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
+}
+.btc-mini-btn:active { transform: scale(0.96); }
+.btc-mini-btn.on { background: #0284C7; color: #fff; }
+.btc-mini-btn:disabled { color: var(--quiet); cursor: default; opacity: 0.72; }
+.btc-mini-btn:disabled:active { transform: none; }
+/* BTC 비교창: 메인 차트 위 슬림 미니 차트 (라이트 테마 고정) */
+.btc-mini-card {
+  margin: 0 0 8px; padding: 7px 8px 6px; border-radius: 12px;
+  background: #FFFFFF; border: 1px solid rgba(17, 18, 20, 0.10);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06); color: #111214; min-width: 0;
+}
+.btc-mini-card[hidden] { display: none; }
+.btc-mini-head { display: flex; align-items: center; gap: 6px; height: 22px; margin-bottom: 4px; min-width: 0; }
+.btc-mini-info { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; }
+.btc-mini-sym { font-size: 11px; font-weight: 800; color: #4B5563; letter-spacing: -0.01em; }
+.btc-mini-price { font-size: 13px; font-weight: 800; color: #111214; font-variant-numeric: tabular-nums; }
+.btc-mini-chg { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.btc-mini-chg.up { color: #16a34a; }
+.btc-mini-chg.dn { color: #ef4444; }
+.btc-mini-dir { flex-shrink: 0; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; white-space: nowrap; line-height: 1.3; }
+.btc-mini-dir.up { background: #DCFCE7; color: #15803D; }
+.btc-mini-dir.dn { background: #FEE2E2; color: #B91C1C; }
+.btc-mini-dir.unk { background: #F3F4F6; color: #6B7280; }
+.btc-mini-dir[hidden] { display: none; }
+.btc-mini-close {
+  appearance: none; border: 0; background: #F1F3F5; color: #4B5563; width: 22px; height: 22px;
+  border-radius: 50%; font-size: 14px; font-weight: 700; line-height: 1; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; font-family: inherit;
+}
+.btc-mini-close:active { transform: scale(0.92); }
+.btc-mini-canvas-box { position: relative; width: 100%; height: 96px; border-radius: 8px; background: #FFFFFF; overflow: hidden; }
+.btc-mini-canvas-box canvas { display: block; width: 100%; height: 100%; }
+.btc-mini-msg {
+  position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; color: #6B7280; background: rgba(255, 255, 255, 0.92);
+  text-align: center; padding: 0 8px;
+}
 @media (prefers-color-scheme: dark) {
   .btc-bar { box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5); }
   .btc-view-btn.on { background: #F4F5F7; color: #111214; }
@@ -503,6 +544,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
   <section class="card chart-card" id="chartCard">
     <div class="btc-bar" id="btcBar" aria-label="BTC 보기 전환">
       <button type="button" class="btc-view-btn" id="btcViewBtn" aria-pressed="false" title="같은 시간봉·지표 그대로 BTCUSDT 차트를 봐요."><span class="btc-ico">₿</span><span id="btcViewBtnTxt">BTC 보기</span></button>
+      <button type="button" class="btc-mini-btn" id="btcMiniBtn" aria-pressed="false" title="메인 차트 위에 같은 시간봉 BTC 캔들·EMA20/50 미니 차트를 띄워요."><span id="btcMiniBtnTxt">BTC 비교창</span></button>
       <span class="btc-chip" id="btcChip" hidden>BTC 분석 중 · 원래 코인: <b id="btcChipSym">-</b></span>
     </div>
     <div class="chart-head">
@@ -548,6 +590,22 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
       <button type="button" class="tf-btn" id="fiboToggleBtn">피보</button>
       <button type="button" class="tf-btn" id="channelToggleBtn">채널</button>
       <button type="button" class="tf-btn" id="h1TrendToggleBtn">1H추세</button>
+    </div>
+
+    <div class="btc-mini-card" id="btcMiniCard" hidden aria-label="BTC 비교창">
+      <div class="btc-mini-head">
+        <div class="btc-mini-info">
+          <span class="btc-mini-sym">BTCUSDT · <span id="btcMiniTf">-</span></span>
+          <span class="btc-mini-price" id="btcMiniPrice">-</span>
+          <span class="btc-mini-chg" id="btcMiniChg"></span>
+        </div>
+        <span class="btc-mini-dir unk" id="btcMiniDir" hidden>-</span>
+        <button type="button" class="btc-mini-close" id="btcMiniClose" aria-label="BTC 비교창 닫기" title="BTC 비교창 닫기">×</button>
+      </div>
+      <div class="btc-mini-canvas-box">
+        <canvas id="btcMiniCanvas"></canvas>
+        <div class="btc-mini-msg" id="btcMiniMsg">BTC 불러오는 중...</div>
+      </div>
     </div>
 
     <div class="canvas-box" id="canvasBox">
@@ -644,7 +702,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     추세 배지는 각 타임프레임의 EMA20 vs EMA60 기준입니다(`1W` · `1D` · `4h` · `1h` · `15m`). 순방향은 15분봉 추세 기준.<br>
     <b>지표</b>: 거래량(20MA 선 · 2배 이상 급증 봉 강조) · VWAP(장중 UTC 00:00 리셋, 일/주/월 20봉 롤링) · ATR(14) 1.5배 손절 참고. 차트 위 토글로 켜고 끌 수 있어요.<br>
     <b>자동 추세선</b>: 최근 봉의 스윙 고점·저점(좌우 3봉 피벗) 중 가장 잘 맞는 저항선(빨강)·지지선(초록)과 수평 지지/저항 2개(주황 점선). <b>피보</b>는 창 안의 최고·최저 스윙 기준 되돌림(0·0.236·0.382·0.5·0.618·0.786·1), <b>채널</b>은 가장 강한 추세선과 평행한 반대편 극값 채널이에요. 모두 자동 계산이며 차트 위 버튼으로 켜고 끌 수 있어요.<br>
-    <b>🔥 1H추세</b>: 비트겟 USDT 선물 $1M+ 코인(주식·ETF 연동 제외)을 직전 마감 1시간봉으로 계산해요. <b>▲ 1H눌림 롱</b> = EMA20&gt;EMA50&gt;EMA200 정배열 + 저가가 EMA20 부근(0.3%) 터치 + EMA20 위 양봉 마감 / <b>▼ 1H눌림 숏</b> = 역배열 + 고가가 EMA20 부근 터치 + EMA20 아래 음봉 마감 / <b>◆ 돈치안 돌파</b> = 직전 20봉 최고가(최저가) 돌파 + 거래량 1.5배. SL 1×ATR14·TP 2×ATR14는 참고값이며 수익을 보장하지 않아요. <b>⏳ 눌림 대기</b>는 같은 추세 정렬에서 종가가 EMA20 ±0.8% 안에 다가온 종목이에요. 차트의 <b>1H추세</b> 버튼을 켜면 EMA20(하늘)·EMA50(주황)·EMA200(보라) 선, 확정 신호 봉 ▲▼ 마커, 최근 신호의 TP/SL 점선이 표시돼요. <b>BTC 방향 배지</b>는 BTCUSDT의 직전 마감 1D·4H·1H봉 각각의 EMA20 vs EMA50(EMA20≥EMA50이면 ▲ 상승, 미만이면 ▼ 하락) 기준이에요. <b>BTC 방향 일치</b> 버튼을 켜면 1H 방향과 같은 롱/숏 신호만 남기고, <b>3개 모두 일치</b> 버튼을 켜면 1D·4H·1H 셋 다 상승일 때 롱만·셋 다 하락일 때 숏만 표시해요(혼조면 일치하는 방향 없음 안내, 3개 모두 일치가 우선 적용, 기본 OFF, 설정은 이 기기에 저장). 차트 위 <b>BTC 보기</b> 버튼은 보던 코인과 같은 시간봉·켜 둔 지표 그대로 BTCUSDT 차트로 전환하고, 다시 누르면 원래 코인으로 돌아와요.<br>
+    <b>🔥 1H추세</b>: 비트겟 USDT 선물 $1M+ 코인(주식·ETF 연동 제외)을 직전 마감 1시간봉으로 계산해요. <b>▲ 1H눌림 롱</b> = EMA20&gt;EMA50&gt;EMA200 정배열 + 저가가 EMA20 부근(0.3%) 터치 + EMA20 위 양봉 마감 / <b>▼ 1H눌림 숏</b> = 역배열 + 고가가 EMA20 부근 터치 + EMA20 아래 음봉 마감 / <b>◆ 돈치안 돌파</b> = 직전 20봉 최고가(최저가) 돌파 + 거래량 1.5배. SL 1×ATR14·TP 2×ATR14는 참고값이며 수익을 보장하지 않아요. <b>⏳ 눌림 대기</b>는 같은 추세 정렬에서 종가가 EMA20 ±0.8% 안에 다가온 종목이에요. 차트의 <b>1H추세</b> 버튼을 켜면 EMA20(하늘)·EMA50(주황)·EMA200(보라) 선, 확정 신호 봉 ▲▼ 마커, 최근 신호의 TP/SL 점선이 표시돼요. <b>BTC 방향 배지</b>는 BTCUSDT의 직전 마감 1D·4H·1H봉 각각의 EMA20 vs EMA50(EMA20≥EMA50이면 ▲ 상승, 미만이면 ▼ 하락) 기준이에요. <b>BTC 방향 일치</b> 버튼을 켜면 1H 방향과 같은 롱/숏 신호만 남기고, <b>3개 모두 일치</b> 버튼을 켜면 1D·4H·1H 셋 다 상승일 때 롱만·셋 다 하락일 때 숏만 표시해요(혼조면 일치하는 방향 없음 안내, 3개 모두 일치가 우선 적용, 기본 OFF, 설정은 이 기기에 저장). 차트 위 <b>BTC 보기</b> 버튼은 보던 코인과 같은 시간봉·켜 둔 지표 그대로 BTCUSDT 차트로 전환하고, 다시 누르면 원래 코인으로 돌아와요. 옆의 <b>BTC 비교창</b> 버튼을 켜면 메인 차트 바로 위에 같은 시간봉 BTCUSDT 캔들·EMA20/50·현재가를 슬림 미니 차트로 띄우고, 시간봉을 바꾸면 함께 바뀌어요(기본 OFF, 설정은 이 기기에 저장).<br>
     데이터는 비트겟 공개 API에서 브라우저가 직접 불러오며, 연속·중복 기록은 이 기기에 저장됩니다.
   </p>
 </div>
@@ -710,7 +768,8 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     H1_TREND: 'bb15m_h1_trend',
     H1_CACHE: 'bb15m_h1_cache_v1',
     H1_BTC_ONLY: 'bb15m_h1_btc_only',
-    H1_BTC_ALL3: 'bb15m_h1_btc_all3'
+    H1_BTC_ALL3: 'bb15m_h1_btc_all3',
+    BTC_MINI: 'bb15m_btc_mini'
   };
   const STOCK_ETF_METALS = new Set([
     'AAPLUSDT', 'AMZNUSDT', 'AMDUSDT', 'AVGOUSDT', 'BMNRUSDT', 'BZUSDT',
@@ -2810,6 +2869,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     selectedSym = sym;
     selectedTf = tf || selectedTf;
     renderChips();
+    refreshBtcMini();
     startLiveTicker(sym);
     const seq = ++chartSeq;
 
@@ -2873,6 +2933,381 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     $('banner').style.display = 'none';
   }
 
+  // ===== BTC 비교창: 메인 차트 위 슬림 미니 BTCUSDT 차트 (같은 시간봉 자동 동기화) =====
+  const BTC_MINI_TTL = 15000;
+  const BTC_MINI_BARS = 56;
+  const BTC_TF_LABEL = { '1m': '1분', '3m': '3분', '5m': '5분', '15m': '15분', '30m': '30분', '1h': '1시간', '4h': '4시간', '1d': '일봉', '1w': '주봉', '1M': '월봉' };
+  let btcMiniOn = lsGet(LS.BTC_MINI) === '1';
+  let btcMiniTf = null;
+  let btcMiniCache = {}; // tf -> { ts, bars }
+  let btcMiniSeq = 0;
+  let btcMiniLive = null; // { price, digits, chg, ts }
+  let btcMiniTimer = null;
+  let btcMiniAbort = null;
+  let btcMiniLiveSeq = 0;
+
+  function btcMiniAllowed() {
+    return btcMiniOn && !!selectedSym && selectedSym !== 'BTCUSDT';
+  }
+  function btcMiniEntry(tf) {
+    const e = btcMiniCache[tf];
+    return (e && e.bars && e.bars.length) ? e : null;
+  }
+  function renderBtcMiniUI() {
+    const card = $('btcMiniCard');
+    const btn = $('btcMiniBtn');
+    const txt = $('btcMiniBtnTxt');
+    if (!card || !btn) return;
+    const isBtc = selectedSym === 'BTCUSDT';
+    if (isBtc) {
+      btn.disabled = true;
+      btn.classList.remove('on');
+      btn.setAttribute('aria-pressed', 'false');
+      if (txt) txt.textContent = 'BTC 비교창 숨김';
+      btn.title = '지금 BTCUSDT 차트를 보고 있어 비교창을 숨겼어요.';
+    } else if (btcMiniOn) {
+      btn.disabled = !selectedSym;
+      btn.classList.add('on');
+      btn.setAttribute('aria-pressed', 'true');
+      if (txt) txt.textContent = 'BTC 비교창 ON';
+      btn.title = '메인 차트 위에 같은 시간봉 BTC 캔들·EMA20/50 미니 차트를 띄우고 있어요. 누르면 꺼져요.';
+    } else {
+      btn.disabled = !selectedSym;
+      btn.classList.remove('on');
+      btn.setAttribute('aria-pressed', 'false');
+      if (txt) txt.textContent = 'BTC 비교창';
+      btn.title = '메인 차트 위에 같은 시간봉 BTC 캔들·EMA20/50 미니 차트를 띄워요.';
+    }
+    card.hidden = !btcMiniAllowed();
+    if (card.hidden) stopBtcMiniLive();
+  }
+  function toggleBtcMini() {
+    if (!selectedSym || selectedSym === 'BTCUSDT') return;
+    btcMiniOn = !btcMiniOn;
+    lsSet(LS.BTC_MINI, btcMiniOn ? '1' : '0');
+    if (!btcMiniOn) {
+      btcMiniSeq++;
+      stopBtcMiniLive();
+      renderBtcMiniUI();
+      return;
+    }
+    refreshBtcMini();
+  }
+  function refreshBtcMini() {
+    btcMiniTf = selectedTf;
+    renderBtcMiniUI();
+    if (!btcMiniAllowed()) { stopBtcMiniLive(); return; }
+    const tf = selectedTf;
+    const entry = btcMiniEntry(tf);
+    const fresh = entry && (Date.now() - entry.ts) < BTC_MINI_TTL;
+    if (fresh) {
+      $('btcMiniMsg').style.display = 'none';
+      updateBtcMiniHeader();
+      drawBtcMini();
+    } else {
+      fetchBtcMini(tf, !!entry);
+    }
+    ensureBtcMiniLive();
+  }
+  async function fetchBtcMini(tf, hasStale) {
+    const seq = ++btcMiniSeq;
+    if (!hasStale) {
+      $('btcMiniMsg').style.display = 'flex';
+      $('btcMiniMsg').textContent = 'BTC 불러오는 중...';
+      updateBtcMiniHeader();
+    }
+    try {
+      const gran = TF_MAP[tf] || '15m';
+      const j = await fetchJSON(API_BASE + '/candles?productType=USDT-FUTURES&symbol=BTCUSDT&granularity=' + gran + '&limit=180', 6500);
+      if (seq !== btcMiniSeq) return;
+      const bars = parseCandles(j.data || []);
+      if (!bars.length) throw new Error('no data');
+      const now = Date.now();
+      Object.keys(btcMiniCache).forEach((k) => { if (now - btcMiniCache[k].ts > 60000) delete btcMiniCache[k]; });
+      btcMiniCache[tf] = { ts: now, bars: bars };
+      if (btcMiniTf === tf && btcMiniAllowed()) {
+        $('btcMiniMsg').style.display = 'none';
+        updateBtcMiniHeader();
+        drawBtcMini();
+      }
+    } catch (e) {
+      if (seq !== btcMiniSeq) return;
+      if (btcMiniTf === tf) {
+        delete btcMiniCache[tf];
+        btcMiniLive = null;
+        $('btcMiniMsg').style.display = 'flex';
+        $('btcMiniMsg').textContent = 'BTC 비교 데이터 불러오기 실패';
+        updateBtcMiniHeader();
+        drawBtcMini();
+      }
+    }
+  }
+  function updateBtcMiniHeader() {
+    const priceEl = $('btcMiniPrice');
+    const chgEl = $('btcMiniChg');
+    const dirEl = $('btcMiniDir');
+    const tfEl = $('btcMiniTf');
+    if (!priceEl || !chgEl || !dirEl) return;
+    const tf = btcMiniTf || selectedTf;
+    const tfLabel = BTC_TF_LABEL[tf] || tf || '-';
+    if (tfEl) tfEl.textContent = tfLabel;
+    const entry = btcMiniEntry(tf);
+    const liveFresh = btcMiniLive && (Date.now() - btcMiniLive.ts) < 15000;
+    if (!entry && !liveFresh) {
+      priceEl.textContent = '-';
+      chgEl.textContent = '';
+      chgEl.className = 'btc-mini-chg';
+      chgEl.title = '';
+      dirEl.hidden = true;
+      return;
+    }
+    let price = null, chg = null, digits = null, chgIs24 = false;
+    if (liveFresh) {
+      price = btcMiniLive.price;
+      digits = btcMiniLive.digits;
+      chg = btcMiniLive.chg;
+      chgIs24 = true;
+    }
+    if (entry) {
+      const bars = entry.bars;
+      const last = bars[bars.length - 1];
+      if (price == null) { price = last.c; digits = calcDigits(price, null); }
+      if (chg == null || !isFinite(chg)) {
+        const base = bars[0].o > 0 ? bars[0].o : bars[0].c;
+        chg = base > 0 ? (price / base - 1) * 100 : null;
+        chgIs24 = false;
+      }
+      const closes = bars.map((b) => b.c);
+      const e20 = emaSeries(closes, 20);
+      const e50 = emaSeries(closes, 50);
+      const a = e20[e20.length - 1];
+      const b50 = e50[e50.length - 1];
+      const up = a >= b50;
+      dirEl.hidden = false;
+      dirEl.className = 'btc-mini-dir ' + (up ? 'up' : 'dn');
+      dirEl.textContent = tfLabel + (up ? ' ▲' : ' ▼');
+      dirEl.title = 'BTC ' + tfLabel + ' EMA20 ' + fmtPrice(a) + ' vs EMA50 ' + fmtPrice(b50) + (up ? ' · ▲ 상승' : ' · ▼ 하락');
+    } else {
+      dirEl.hidden = true;
+    }
+    if (price != null && isFinite(price)) {
+      priceEl.textContent = '$' + fmtLivePrice(price, digits);
+    } else {
+      priceEl.textContent = '-';
+    }
+    if (chg != null && isFinite(chg)) {
+      chgEl.textContent = '(' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%)';
+      chgEl.className = 'btc-mini-chg ' + (chg >= 0 ? 'up' : 'dn');
+      chgEl.title = chgIs24 ? 'BTC 24시간 변동' : 'BTC ' + tfLabel + ' 표시 창 기준 변동';
+    } else {
+      chgEl.textContent = '';
+      chgEl.className = 'btc-mini-chg';
+      chgEl.title = '';
+    }
+  }
+  function applyBtcMiniLiveToBars(lp) {
+    const entry = btcMiniEntry(btcMiniTf);
+    if (!entry) return;
+    const last = entry.bars[entry.bars.length - 1];
+    if (!last) return;
+    last.c = lp;
+    if (lp > last.h) last.h = lp;
+    if (lp < last.l) last.l = lp;
+  }
+  function drawBtcMini() {
+    const card = $('btcMiniCard');
+    if (!card || card.hidden) return;
+    const canvas = $('btcMiniCanvas');
+    if (!canvas) return;
+    const box = canvas.parentElement;
+    const dpr = window.devicePixelRatio || 1;
+    const W = box.clientWidth;
+    const H = box.clientHeight;
+    if (W <= 0 || H <= 0) return;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const entry = btcMiniEntry(btcMiniTf);
+    if (!entry) return;
+    const all = entry.bars;
+    const n = Math.min(BTC_MINI_BARS, all.length);
+    const from = all.length - n;
+    const bars = all.slice(from);
+    const closesAll = all.map((b) => b.c);
+    const e20 = emaSeries(closesAll, 20).slice(from);
+    const e50 = emaSeries(closesAll, 50).slice(from);
+    const liveFresh = btcMiniLive && (Date.now() - btcMiniLive.ts) < 15000;
+    const cur = liveFresh ? btcMiniLive.price : bars[n - 1].c;
+
+    const padL = 4, padR = 56, padT = 5, padB = 5;
+    const pH = H - padT - padB;
+    const plotW = W - padL - padR;
+    let minP = Infinity, maxP = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const b = bars[i];
+      minP = Math.min(minP, b.l);
+      maxP = Math.max(maxP, b.h);
+      if (e20[i] != null) { minP = Math.min(minP, e20[i]); maxP = Math.max(maxP, e20[i]); }
+      if (e50[i] != null) { minP = Math.min(minP, e50[i]); maxP = Math.max(maxP, e50[i]); }
+    }
+    minP = Math.min(minP, cur);
+    maxP = Math.max(maxP, cur);
+    const span = (maxP - minP) || (maxP * 0.005) || 1;
+    minP -= span * 0.06;
+    maxP += span * 0.06;
+    const yOf = (p) => padT + (1 - (p - minP) / (maxP - minP)) * pH;
+    const slot = plotW / n;
+    const xOf = (i) => padL + (i + 0.5) * slot;
+
+    // 눈금·우측 가격축
+    ctx.font = '9px Pretendard, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 2; g++) {
+      const p = minP + (maxP - minP) * (g / 2);
+      const y = Math.round(yOf(p)) + 0.5;
+      ctx.strokeStyle = 'rgba(17, 18, 20, 0.06)';
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(W - padR, y);
+      ctx.stroke();
+      const ty = Math.max(6, Math.min(H - 6, y));
+      ctx.fillStyle = '#8A9099';
+      ctx.fillText(fmtPrice(p), W - padR + 4, ty);
+    }
+
+    // 현재가 점선
+    const yCur = Math.round(yOf(cur)) + 0.5;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(17, 18, 20, 0.45)';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(padL, yCur);
+    ctx.lineTo(W - padR, yCur);
+    ctx.stroke();
+    ctx.restore();
+
+    // 캔들 (라이트 테마: 초록 #16a34a / 빨강 #ef4444)
+    const bodyW = Math.max(2, Math.min(7, slot * 0.62));
+    for (let i = 0; i < n; i++) {
+      const b = bars[i];
+      const x = xOf(i);
+      const up = b.c >= b.o;
+      const col = up ? '#16a34a' : '#ef4444';
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = 1;
+      const xr = Math.round(x) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(xr, yOf(b.h));
+      ctx.lineTo(xr, yOf(b.l));
+      ctx.stroke();
+      const yO = yOf(b.o);
+      const yC = yOf(b.c);
+      const top = Math.min(yO, yC);
+      const bh = Math.max(1, Math.abs(yC - yO));
+      ctx.fillRect(x - bodyW / 2, top, bodyW, bh);
+    }
+
+    // EMA20 (하늘) · EMA50 (주황)
+    const drawLine = (series, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.3;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < n; i++) {
+        if (series[i] == null || !isFinite(series[i])) continue;
+        const x = xOf(i);
+        const y = yOf(series[i]);
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+    drawLine(e20, '#0284c7');
+    drawLine(e50, '#f59e0b');
+
+    // 현재가 라벨
+    const lbl = fmtPrice(cur);
+    ctx.font = '700 9px Pretendard, system-ui, sans-serif';
+    const tw = ctx.measureText(lbl).width;
+    const lh = 12;
+    const lx = W - padR + 2;
+    const ly = Math.max(padT + 1, Math.min(H - padT - lh - 1, yCur - lh / 2));
+    ctx.fillStyle = '#111214';
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(lx, ly, tw + 8, lh, 3); ctx.fill(); }
+    else ctx.fillRect(lx, ly, tw + 8, lh);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, lx + (tw + 8) / 2, ly + lh / 2 + 0.5);
+
+    // 작은 범례
+    ctx.font = '600 8px Pretendard, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const ly2 = H - 7;
+    let lxp = padL + 4;
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(lxp, ly2 - 1, 8, 2);
+    ctx.fillText('EMA20', lxp + 10, ly2);
+    lxp += 44;
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(lxp, ly2 - 1, 8, 2);
+    ctx.fillText('EMA50', lxp + 10, ly2);
+  }
+  function pollBtcMiniLive() {
+    if (!btcMiniAllowed() || document.hidden) return;
+    if (btcMiniAbort) { try { btcMiniAbort.abort(); } catch (e) {} }
+    const ctrl = new AbortController();
+    btcMiniAbort = ctrl;
+    const seq = btcMiniLiveSeq;
+    const timeout = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, LIVE_TIMEOUT);
+    fetch(API_BASE + '/ticker?productType=USDT-FUTURES&symbol=BTCUSDT', { cache: 'no-store', signal: ctrl.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then((j) => {
+        if (seq !== btcMiniLiveSeq || !btcMiniAllowed()) return;
+        if (j && j.code && j.code !== '00000') throw new Error('code ' + j.code);
+        const row = Array.isArray(j.data) ? j.data[0] : j.data;
+        if (!row) throw new Error('no ticker');
+        const lp = parseFloat(row.lastPr);
+        if (!(lp > 0)) return;
+        let chg = parseFloat(row.change24h);
+        chg = isFinite(chg) ? chg * 100 : null;
+        if (chg == null) {
+          const openU = parseFloat(row.openUtc);
+          if (openU > 0) chg = (lp - openU) / openU * 100;
+        }
+        btcMiniLive = { price: lp, digits: calcDigits(lp, row.lastPr), chg: chg, ts: Date.now() };
+        applyBtcMiniLiveToBars(lp);
+        updateBtcMiniHeader();
+        if (!dragActive) drawBtcMini();
+      })
+      .catch(() => {})
+      .then(() => {
+        clearTimeout(timeout);
+        if (btcMiniAbort === ctrl) btcMiniAbort = null;
+      });
+  }
+  function ensureBtcMiniLive() {
+    if (btcMiniTimer || !btcMiniAllowed() || document.hidden) return;
+    btcMiniLiveSeq++;
+    btcMiniTimer = setInterval(pollBtcMiniLive, LIVE_MS);
+    pollBtcMiniLive();
+  }
+  function stopBtcMiniLive() {
+    if (btcMiniTimer) { clearInterval(btcMiniTimer); btcMiniTimer = null; }
+    if (btcMiniAbort) { try { btcMiniAbort.abort(); } catch (e) {} btcMiniAbort = null; }
+    btcMiniLiveSeq++;
+  }
+
   // ===== BTC 보기 전환 버튼 (같은 시간봉·지표 유지한 채 BTCUSDT ↔ 원래 코인) =====
   function renderBtcViewUI() {
     const btn = $('btcViewBtn');
@@ -2909,6 +3344,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
         chip.hidden = true;
       }
     }
+    renderBtcMiniUI();
   }
   function toggleBtcView() {
     if (btcMode) {
@@ -3912,6 +4348,15 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     if (filter === 'h1' && !h1Data) ensureH1();
   });
   $('btcViewBtn').addEventListener('click', toggleBtcView);
+  $('btcMiniBtn').addEventListener('click', toggleBtcMini);
+  $('btcMiniClose').addEventListener('click', () => {
+    if (!btcMiniOn) return;
+    btcMiniOn = false;
+    lsSet(LS.BTC_MINI, '0');
+    btcMiniSeq++;
+    stopBtcMiniLive();
+    renderBtcMiniUI();
+  });
 
   document.querySelectorAll('#filterStrip .chip').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3975,10 +4420,14 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
   });
   $('alarmToastClose').addEventListener('click', hideAlarmToast);
   document.addEventListener('pointerdown', () => { if (alarmOn) unlockAudio(); }, { passive: true });
-  window.addEventListener('resize', () => { if (chartPayload) drawChart(chartPayload); });
+  window.addEventListener('resize', () => {
+    if (chartPayload) drawChart(chartPayload);
+    if (btcMiniAllowed()) drawBtcMini();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       pauseLiveTicker();
+      stopBtcMiniLive();
       return;
     }
     // 현재가 티커: 탭이 다시 보이면 즉시 1회 조회하고 2초 주기 재개
@@ -3986,6 +4435,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
       if (!liveTimer) liveTimer = setInterval(pollLive, LIVE_MS);
       pollLive();
     }
+    if (btcMiniAllowed()) refreshBtcMini();
     const slot = (Math.floor((Date.now() - 2000) / SLOT_MS) - 1) * SLOT_MS;
     if (!data || !data.candle_ts) {
       if (!loading && !autoBusy) refresh();
