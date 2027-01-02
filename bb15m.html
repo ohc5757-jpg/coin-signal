@@ -432,6 +432,42 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
 .h1-btc-toggle:active { transform: scale(0.96); }
 .h1-btc-note { margin-top: 5px; font-size: 11.5px; font-weight: 600; color: var(--quiet); line-height: 1.45; }
 .h1-btc-note.warn { color: var(--rev); }
+.h1-btc-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.h1-btc-badges .h1-btc-badge { padding: 4px 9px; font-size: 12px; }
+/* BTC 보기 전환 바 (차트 상단 고정) */
+.btc-bar {
+  position: sticky;
+  top: calc(6px + env(safe-area-inset-top));
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 6px 7px;
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.12);
+}
+.btc-view-btn {
+  appearance: none; border: 0; font-family: inherit; font-size: 13px; font-weight: 800;
+  height: 36px; padding: 0 13px 0 9px; border-radius: 999px; background: #F7931A; color: #1B1200;
+  cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+}
+.btc-view-btn:active { transform: scale(0.96); }
+.btc-view-btn .btc-ico { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #F7931A; font-size: 13px; font-weight: 900; line-height: 1; }
+.btc-view-btn.on { background: #111214; color: #fff; }
+.btc-view-btn.on .btc-ico { background: #F7931A; color: #1B1200; }
+.btc-view-btn:disabled { background: var(--fill); color: var(--quiet); cursor: default; }
+.btc-view-btn:disabled .btc-ico { background: var(--quiet); color: var(--card); }
+.btc-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 800; padding: 5px 9px; border-radius: 999px; background: var(--pick-bg); color: var(--pick); white-space: nowrap; line-height: 1.3; }
+.btc-chip b { font-weight: 900; }
+.btc-chip[hidden] { display: none; }
+@media (prefers-color-scheme: dark) {
+  .btc-bar { box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5); }
+  .btc-view-btn.on { background: #F4F5F7; color: #111214; }
+  .btc-chip { background: rgba(251, 191, 36, 0.16); color: #FCD34D; }
+}
 </style>
 </head>
 <body>
@@ -465,6 +501,10 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
   </section>
 
   <section class="card chart-card" id="chartCard">
+    <div class="btc-bar" id="btcBar" aria-label="BTC 보기 전환">
+      <button type="button" class="btc-view-btn" id="btcViewBtn" aria-pressed="false" title="같은 시간봉·지표 그대로 BTCUSDT 차트를 봐요."><span class="btc-ico">₿</span><span id="btcViewBtnTxt">BTC 보기</span></button>
+      <span class="btc-chip" id="btcChip" hidden>BTC 분석 중 · 원래 코인: <b id="btcChipSym">-</b></span>
+    </div>
     <div class="chart-head">
       <div style="min-width:0">
         <div class="chart-sym" id="chartSym">종목 선택</div>
@@ -572,8 +612,9 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
       <span class="h1-sub" id="h1Sub">비트겟 USDT 선물 $1M+ · 직전 마감 1시간봉 기준</span>
     </div>
     <div class="h1-btc-row">
-      <span class="h1-btc-badge h1-btc-unk" id="h1BtcBadge" title="BTCUSDT 1H 데이터를 확인하는 중이에요.">BTC 1H ⏳ 확인 중</span>
+      <span class="h1-btc-badges" id="h1BtcBadges" aria-label="BTC 1D·4H·1H 방향"><span class="h1-btc-badge h1-btc-unk" id="h1BtcBadge" title="BTCUSDT 1D·4H·1H 데이터를 확인하는 중이에요.">BTC 1D·4H·1H ⏳ 확인 중</span></span>
       <button type="button" class="h1-btc-toggle" id="h1BtcOnlyBtn" aria-pressed="false">BTC 방향 일치 OFF</button>
+      <button type="button" class="h1-btc-toggle" id="h1BtcAll3Btn" aria-pressed="false">3개 모두 일치 OFF</button>
     </div>
     <div class="h1-btc-note" id="h1BtcNote" style="display:none"></div>
     <div class="h1-progress" id="h1Progress" style="display:none">
@@ -603,7 +644,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     추세 배지는 각 타임프레임의 EMA20 vs EMA60 기준입니다(`1W` · `1D` · `4h` · `1h` · `15m`). 순방향은 15분봉 추세 기준.<br>
     <b>지표</b>: 거래량(20MA 선 · 2배 이상 급증 봉 강조) · VWAP(장중 UTC 00:00 리셋, 일/주/월 20봉 롤링) · ATR(14) 1.5배 손절 참고. 차트 위 토글로 켜고 끌 수 있어요.<br>
     <b>자동 추세선</b>: 최근 봉의 스윙 고점·저점(좌우 3봉 피벗) 중 가장 잘 맞는 저항선(빨강)·지지선(초록)과 수평 지지/저항 2개(주황 점선). <b>피보</b>는 창 안의 최고·최저 스윙 기준 되돌림(0·0.236·0.382·0.5·0.618·0.786·1), <b>채널</b>은 가장 강한 추세선과 평행한 반대편 극값 채널이에요. 모두 자동 계산이며 차트 위 버튼으로 켜고 끌 수 있어요.<br>
-    <b>🔥 1H추세</b>: 비트겟 USDT 선물 $1M+ 코인(주식·ETF 연동 제외)을 직전 마감 1시간봉으로 계산해요. <b>▲ 1H눌림 롱</b> = EMA20&gt;EMA50&gt;EMA200 정배열 + 저가가 EMA20 부근(0.3%) 터치 + EMA20 위 양봉 마감 / <b>▼ 1H눌림 숏</b> = 역배열 + 고가가 EMA20 부근 터치 + EMA20 아래 음봉 마감 / <b>◆ 돈치안 돌파</b> = 직전 20봉 최고가(최저가) 돌파 + 거래량 1.5배. SL 1×ATR14·TP 2×ATR14는 참고값이며 수익을 보장하지 않아요. <b>⏳ 눌림 대기</b>는 같은 추세 정렬에서 종가가 EMA20 ±0.8% 안에 다가온 종목이에요. 차트의 <b>1H추세</b> 버튼을 켜면 EMA20(하늘)·EMA50(주황)·EMA200(보라) 선, 확정 신호 봉 ▲▼ 마커, 최근 신호의 TP/SL 점선이 표시돼요. <b>BTC 1H</b> 배지는 BTCUSDT 직전 마감 1H봉의 EMA20 vs EMA50(EMA20≥EMA50이면 ▲ 상승, 미만이면 ▼ 하락) 기준이고, <b>BTC 방향 일치</b> 버튼을 켜면 그 방향의 롱/숏 신호만 남겨서 보여 줘요(기본 OFF, 설정은 이 기기에 저장).<br>
+    <b>🔥 1H추세</b>: 비트겟 USDT 선물 $1M+ 코인(주식·ETF 연동 제외)을 직전 마감 1시간봉으로 계산해요. <b>▲ 1H눌림 롱</b> = EMA20&gt;EMA50&gt;EMA200 정배열 + 저가가 EMA20 부근(0.3%) 터치 + EMA20 위 양봉 마감 / <b>▼ 1H눌림 숏</b> = 역배열 + 고가가 EMA20 부근 터치 + EMA20 아래 음봉 마감 / <b>◆ 돈치안 돌파</b> = 직전 20봉 최고가(최저가) 돌파 + 거래량 1.5배. SL 1×ATR14·TP 2×ATR14는 참고값이며 수익을 보장하지 않아요. <b>⏳ 눌림 대기</b>는 같은 추세 정렬에서 종가가 EMA20 ±0.8% 안에 다가온 종목이에요. 차트의 <b>1H추세</b> 버튼을 켜면 EMA20(하늘)·EMA50(주황)·EMA200(보라) 선, 확정 신호 봉 ▲▼ 마커, 최근 신호의 TP/SL 점선이 표시돼요. <b>BTC 방향 배지</b>는 BTCUSDT의 직전 마감 1D·4H·1H봉 각각의 EMA20 vs EMA50(EMA20≥EMA50이면 ▲ 상승, 미만이면 ▼ 하락) 기준이에요. <b>BTC 방향 일치</b> 버튼을 켜면 1H 방향과 같은 롱/숏 신호만 남기고, <b>3개 모두 일치</b> 버튼을 켜면 1D·4H·1H 셋 다 상승일 때 롱만·셋 다 하락일 때 숏만 표시해요(혼조면 일치하는 방향 없음 안내, 3개 모두 일치가 우선 적용, 기본 OFF, 설정은 이 기기에 저장). 차트 위 <b>BTC 보기</b> 버튼은 보던 코인과 같은 시간봉·켜 둔 지표 그대로 BTCUSDT 차트로 전환하고, 다시 누르면 원래 코인으로 돌아와요.<br>
     데이터는 비트겟 공개 API에서 브라우저가 직접 불러오며, 연속·중복 기록은 이 기기에 저장됩니다.
   </p>
 </div>
@@ -668,7 +709,8 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     CHANNEL: 'bb15m_show_channel',
     H1_TREND: 'bb15m_h1_trend',
     H1_CACHE: 'bb15m_h1_cache_v1',
-    H1_BTC_ONLY: 'bb15m_h1_btc_only'
+    H1_BTC_ONLY: 'bb15m_h1_btc_only',
+    H1_BTC_ALL3: 'bb15m_h1_btc_all3'
   };
   const STOCK_ETF_METALS = new Set([
     'AAPLUSDT', 'AMZNUSDT', 'AMDUSDT', 'AVGOUSDT', 'BMNRUSDT', 'BZUSDT',
@@ -722,6 +764,10 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
   let h1Seq = 0;
   let h1LastAttempt = 0;
   let h1BtcOnly = lsGet(LS.H1_BTC_ONLY) === '1';
+  let h1BtcAll3 = lsGet(LS.H1_BTC_ALL3) === '1';
+  // BTC 보기 전환: btcMode ON이면 selectedSym='BTCUSDT'로 차트를 보고, btcPrevSym에 원래 코인을 기억
+  let btcMode = false;
+  let btcPrevSym = null;
   let lastAlertedTs = parseInt(lsGet(LS.LAST_ALERT) || '0', 10) || 0;
   let audioCtx = null;
   let toastTimer = null;
@@ -1720,6 +1766,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     if (h1Leg) h1Leg.style.display = showH1Trend ? 'flex' : 'none';
     $('cryptoOnlyBtn').className = cryptoOnly ? 'chip active' : 'chip';
     $('sortSelect').value = sortBy;
+    renderBtcViewUI();
   }
 
   function clampView(total) {
@@ -2774,7 +2821,11 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
 
     const h1Info = (filter === 'h1' && h1Data) ? findH1Info(sym) : null;
     const item = data && data.items ? data.items.find((x) => x.symbol === sym) : null;
-    if (h1Info && h1Info.type === 'signal') {
+    if (btcMode) {
+      const baseSym = btcPrevSym || '';
+      $('chartSub').innerHTML =
+        `<span>${esc(baseSym.replace(/USDT$/, ''))} 차트를 ${esc(selectedTf)} 시간봉·켜 둔 지표 그대로 BTCUSDT로 보는 중</span>`;
+    } else if (h1Info && h1Info.type === 'signal') {
       const hs = h1Info.item;
       $('chartSub').innerHTML =
         `<span>${esc(hs.label)} · 1H 마감 기준</span>` +
@@ -2822,9 +2873,62 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     $('banner').style.display = 'none';
   }
 
+  // ===== BTC 보기 전환 버튼 (같은 시간봉·지표 유지한 채 BTCUSDT ↔ 원래 코인) =====
+  function renderBtcViewUI() {
+    const btn = $('btcViewBtn');
+    const txt = $('btcViewBtnTxt');
+    const chip = $('btcChip');
+    const chipSym = $('btcChipSym');
+    if (!btn || !txt) return;
+    const baseSym = btcPrevSym || selectedSym || '';
+    const baseShort = baseSym.replace(/USDT$/, '') || '원래 코인';
+    if (btcMode && btcPrevSym) {
+      btn.disabled = false;
+      btn.classList.add('on');
+      btn.setAttribute('aria-pressed', 'true');
+      txt.textContent = 'BTC 보기 ON · ' + baseShort + '로 복귀';
+      btn.title = '다시 누르면 ' + btcPrevSym + ' 차트로 돌아가요.';
+    } else if (selectedSym === 'BTCUSDT') {
+      btn.disabled = true;
+      btn.classList.remove('on');
+      btn.setAttribute('aria-pressed', 'false');
+      txt.textContent = 'BTC 고정';
+      btn.title = '지금 BTCUSDT 차트를 보고 있어요.';
+    } else {
+      btn.disabled = !selectedSym;
+      btn.classList.remove('on');
+      btn.setAttribute('aria-pressed', 'false');
+      txt.textContent = 'BTC 보기';
+      btn.title = '같은 시간봉·지표 그대로 BTCUSDT 차트를 봐요.';
+    }
+    if (chip) {
+      if (btcMode && btcPrevSym) {
+        chip.hidden = false;
+        if (chipSym) chipSym.textContent = btcPrevSym;
+      } else {
+        chip.hidden = true;
+      }
+    }
+  }
+  function toggleBtcView() {
+    if (btcMode) {
+      const back = btcPrevSym || 'BTCUSDT';
+      btcMode = false;
+      btcPrevSym = null;
+      loadChart(back, selectedTf, false);
+      return;
+    }
+    if (!selectedSym || selectedSym === 'BTCUSDT') return;
+    btcPrevSym = selectedSym;
+    btcMode = true;
+    loadChart('BTCUSDT', selectedTf, false);
+  }
+
   function jumpToSymbol(sym) {
     if (!sym) return;
     hideAlarmToast();
+    btcMode = false;
+    btcPrevSym = null;
     selectedSym = sym;
     render();
     loadChart(sym, selectedTf);
@@ -2905,7 +3009,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
   function loadH1Cache() {
     try {
       const r = JSON.parse(lsGet(LS.H1_CACHE) || 'null');
-      if (r && r.slot && Array.isArray(r.signals) && Array.isArray(r.waiting)) return r;
+      if (r && r.v === 3 && r.slot && Array.isArray(r.signals) && Array.isArray(r.waiting)) return r;
     } catch (e) {}
     return null;
   }
@@ -3008,6 +3112,8 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
   function openH1Chart(sym) {
     if (!sym) return;
     hideAlarmToast();
+    btcMode = false;
+    btcPrevSym = null;
     selectedSym = sym;
     selectedTf = '1h';
     showH1Trend = true;
@@ -3024,39 +3130,85 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     if (btc.px_vs_ema20 != null) tip += ' · 현재가 EMA20 ' + (btc.px_vs_ema20 >= 0 ? '+' : '') + btc.px_vs_ema20.toFixed(2) + '%';
     return tip;
   }
+  function btcMtfTip(g, b) {
+    if (!b || !b.dir) return 'BTCUSDT ' + g + ' 데이터를 불러오지 못했어요.';
+    const a = kstParts(b.ts);
+    let tip = 'BTCUSDT ' + g + ' 마감(' + pad2(a.mo) + '/' + pad2(a.da) + ' ' + pad2(a.hh) + ':' + pad2(a.mi) + ' KST) · EMA20 ' + fmtPrice(b.ema20) + ' vs EMA50 ' + fmtPrice(b.ema50) +
+      ' (' + (b.gap_pct >= 0 ? '+' : '') + b.gap_pct.toFixed(2) + '%) · ' + (b.dir === 'up' ? '▲ 상승' : '▼ 하락');
+    if (b.px_vs_ema20 != null) tip += ' · 현재가 EMA20 ' + (b.px_vs_ema20 >= 0 ? '+' : '') + b.px_vs_ema20.toFixed(2) + '%';
+    return tip;
+  }
+  function h1BtcMtf(btc) {
+    const mtf = btc && btc.mtf ? btc.mtf : null;
+    if (mtf) return { '1D': mtf['1D'] || null, '4H': mtf['4H'] || null, '1H': mtf['1H'] || null };
+    return { '1D': null, '4H': null, '1H': (btc && btc.dir) ? btc : null };
+  }
+  // 1D·4H·1H 세 방향이 모두 확인되면 ['up'|'down', ...] 반환, 하나라도 빠지면 null
+  function h1BtcAll3Dirs(btc) {
+    const m = h1BtcMtf(btc);
+    const dirs = ['1D', '4H', '1H'].map((g) => (m[g] && m[g].dir) || null);
+    if (dirs.some((d) => d !== 'up' && d !== 'down')) return null;
+    return dirs;
+  }
   function renderH1BtcUI() {
-    const badge = $('h1BtcBadge');
+    const badges = $('h1BtcBadges');
     const btn = $('h1BtcOnlyBtn');
+    const btn3 = $('h1BtcAll3Btn');
     const note = $('h1BtcNote');
     const btc = (h1Data && h1Data.btc) ? h1Data.btc : null;
-    if (badge) {
+    if (badges) {
       if (!h1Data) {
-        badge.className = 'h1-btc-badge h1-btc-unk';
-        badge.textContent = 'BTC 1H ⏳ 확인 중';
-        badge.title = 'BTCUSDT 1H 데이터를 확인하는 중이에요.';
-      } else if (!btc) {
-        badge.className = 'h1-btc-badge h1-btc-unk';
-        badge.textContent = 'BTC 1H ⚠ 확인 불가';
-        badge.title = h1BtcTip(null);
-      } else if (btc.dir === 'up') {
-        badge.className = 'h1-btc-badge h1-btc-up';
-        badge.textContent = 'BTC 1H ▲ 상승';
-        badge.title = h1BtcTip(btc);
+        badges.innerHTML = '<span class="h1-btc-badge h1-btc-unk" id="h1BtcBadge" title="BTCUSDT 1D·4H·1H 데이터를 확인하는 중이에요.">BTC 1D·4H·1H ⏳ 확인 중</span>';
       } else {
-        badge.className = 'h1-btc-badge h1-btc-dn';
-        badge.textContent = 'BTC 1H ▼ 하락';
-        badge.title = h1BtcTip(btc);
+        const m = h1BtcMtf(btc);
+        badges.innerHTML = ['1D', '4H', '1H'].map((g) => {
+          const b = m[g];
+          const id = g === '1H' ? ' id="h1BtcBadge"' : '';
+          if (!b || !b.dir) return '<span class="h1-btc-badge h1-btc-unk"' + id + ' title="' + esc(btcMtfTip(g, b)) + '">' + g + ' ⚠ 확인 불가</span>';
+          if (b.dir === 'up') return '<span class="h1-btc-badge h1-btc-up"' + id + ' title="' + esc(btcMtfTip(g, b)) + '">' + g + ' ▲ 상승</span>';
+          return '<span class="h1-btc-badge h1-btc-dn"' + id + ' title="' + esc(btcMtfTip(g, b)) + '">' + g + ' ▼ 하락</span>';
+        }).join('');
       }
     }
     if (btn) {
-      btn.classList.toggle('on', h1BtcOnly);
+      btn.classList.toggle('on', h1BtcOnly && !h1BtcAll3);
       btn.textContent = h1BtcOnly ? 'BTC 방향 일치 ON' : 'BTC 방향 일치 OFF';
       btn.setAttribute('aria-pressed', h1BtcOnly ? 'true' : 'false');
     }
+    if (btn3) {
+      btn3.classList.toggle('on', h1BtcAll3);
+      btn3.textContent = h1BtcAll3 ? '3개 모두 일치 ON' : '3개 모두 일치 OFF';
+      btn3.setAttribute('aria-pressed', h1BtcAll3 ? 'true' : 'false');
+    }
     if (!note) return;
-    if (!h1BtcOnly) { note.style.display = 'none'; note.textContent = ''; note.className = 'h1-btc-note'; return; }
+    if (!h1BtcAll3 && !h1BtcOnly) { note.style.display = 'none'; note.textContent = ''; note.className = 'h1-btc-note'; return; }
     if (!h1Data) { note.style.display = 'none'; return; }
-    if (!btc) {
+    const sigAll = h1Data.signals || [];
+    const waitAll = h1Data.waiting || [];
+    if (h1BtcAll3) {
+      const dirs = h1BtcAll3Dirs(btc);
+      if (!dirs) {
+        note.style.display = 'block';
+        note.className = 'h1-btc-note warn';
+        note.textContent = '⚠ BTC 1D·4H·1H 데이터를 모두 불러오지 못해 3개 모두 일치 필터를 건너뛰고 전체를 표시해요.';
+        return;
+      }
+      if (dirs[0] === dirs[1] && dirs[1] === dirs[2]) {
+        const wantDir = dirs[0] === 'up' ? 'long' : 'short';
+        const wantTxt = wantDir === 'long' ? '롱' : '숏';
+        const sigN = sigAll.filter((s) => s.dir === wantDir).length;
+        const waitN = waitAll.filter((s) => s.dir === wantDir).length;
+        note.style.display = 'block';
+        note.className = 'h1-btc-note';
+        note.textContent = 'BTC 1D·4H·1H 모두 ' + (dirs[0] === 'up' ? '▲ 상승' : '▼ 하락') + ' → ' + wantTxt + '만 표시 · 3개 일치 ' + sigN + '/' + sigAll.length + ' (확정) · ' + waitN + '/' + waitAll.length + ' (대기)';
+      } else {
+        note.style.display = 'block';
+        note.className = 'h1-btc-note warn';
+        note.textContent = 'BTC 1D·4H·1H 방향 혼조 (' + ['1D', '4H', '1H'].map((g, i) => g + ' ' + (dirs[i] === 'up' ? '▲' : '▼')).join(' · ') + ') — 일치하는 방향 없음';
+      }
+      return;
+    }
+    if (!btc || !btc.dir) {
       note.style.display = 'block';
       note.className = 'h1-btc-note warn';
       note.textContent = '⚠ BTC 1H 데이터를 불러오지 못해 방향 필터를 건너뛰고 전체를 표시해요.';
@@ -3064,8 +3216,6 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     }
     const wantDir = btc.dir === 'up' ? 'long' : 'short';
     const wantTxt = btc.dir === 'up' ? '롱' : '숏';
-    const sigAll = h1Data.signals || [];
-    const waitAll = h1Data.waiting || [];
     const sigN = sigAll.filter((s) => s.dir === wantDir).length;
     const waitN = waitAll.filter((s) => s.dir === wantDir).length;
     note.style.display = 'block';
@@ -3095,27 +3245,36 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     }
     $('h1Sub').textContent = h1Data.range + ' 1H 마감봉 · 스캔 ' + h1Data.scanned + '/' + h1Data.total_cands + '종' + (h1Data.errs ? ' · 실패 ' + h1Data.errs : '');
     const btc = h1Data.btc || null;
+    const all3Dirs = (h1BtcAll3 && h1BtcAll3Dirs(btc)) ? h1BtcAll3Dirs(btc) : null;
+    const strictActive = !!(h1BtcAll3 && all3Dirs);
+    const mixed = strictActive && !(all3Dirs[0] === all3Dirs[1] && all3Dirs[1] === all3Dirs[2]);
     const btcDir = btc && btc.dir ? btc.dir : null;
-    const wantDir = btcDir === 'up' ? 'long' : (btcDir === 'down' ? 'short' : null);
-    const filtered = h1BtcOnly && !!wantDir;
+    const wantDir1H = btcDir === 'up' ? 'long' : (btcDir === 'down' ? 'short' : null);
+    const wantDir = strictActive ? (mixed ? null : (all3Dirs[0] === 'up' ? 'long' : 'short')) : wantDir1H;
+    const filtered = h1BtcAll3 ? strictActive : (h1BtcOnly && !!wantDir1H);
     const sigAll = h1Data.signals || [];
     const waitAll = h1Data.waiting || [];
-    const signals = filtered ? sigAll.filter((s) => s.dir === wantDir) : sigAll;
-    const waiting = filtered ? waitAll.filter((s) => s.dir === wantDir) : waitAll;
+    const signals = mixed ? [] : (filtered ? sigAll.filter((s) => s.dir === wantDir) : sigAll);
+    const waiting = mixed ? [] : (filtered ? waitAll.filter((s) => s.dir === wantDir) : waitAll);
     $('h1SigCount').textContent = filtered ? (signals.length + '/' + sigAll.length) : String(sigAll.length);
     $('h1WaitCount').textContent = filtered ? (waiting.length + '/' + waitAll.length) : String(waitAll.length);
     if (cnt) cnt.textContent = sigAll.length;
     sigList.innerHTML = '';
     waitList.innerHTML = '';
+    const mixedMsg = 'BTC 1D·4H·1H 방향 혼조 — 일치하는 방향 없음';
     if (signals.length === 0) {
-      sigList.innerHTML = '<div class="h1-empty">' + (filtered ? ('BTC 1H ' + (btcDir === 'up' ? '▲ 상승' : '▼ 하락') + ' 방향(' + (wantDir === 'long' ? '롱' : '숏') + ')과 일치하는 확정 신호가 없어요.') : '직전 1H 마감봉 기준 확정 신호가 없어요.') + '</div>';
+      let sigEmpty;
+      if (mixed) sigEmpty = mixedMsg;
+      else if (filtered) sigEmpty = (strictActive ? 'BTC 1D·4H·1H 모두 일치(' + (wantDir === 'long' ? '롱' : '숏') + ')' : ('BTC 1H ' + (btcDir === 'up' ? '▲ 상승' : '▼ 하락') + ' 방향(' + (wantDir === 'long' ? '롱' : '숏') + ')')) + '과 일치하는 확정 신호가 없어요.';
+      else sigEmpty = '직전 1H 마감봉 기준 확정 신호가 없어요.';
+      sigList.innerHTML = '<div class="h1-empty">' + sigEmpty + '</div>';
     } else {
       const frag = document.createDocumentFragment();
       signals.forEach((s) => frag.appendChild(makeH1SignalCard(s)));
       sigList.appendChild(frag);
     }
     if (waiting.length === 0) {
-      waitList.innerHTML = '<div class="h1-empty">' + (filtered ? 'BTC 1H 방향과 일치하는 대기 종목이 없어요.' : 'EMA20 ±0.8% 안에 다가온 대기 종목이 없어요.') + '</div>';
+      waitList.innerHTML = '<div class="h1-empty">' + (mixed ? mixedMsg : (filtered ? 'BTC 방향과 일치하는 대기 종목이 없어요.' : 'EMA20 ±0.8% 안에 다가온 대기 종목이 없어요.')) + '</div>';
     } else {
       const frag2 = document.createDocumentFragment();
       waiting.forEach((s) => frag2.appendChild(makeH1WaitItem(s)));
@@ -3130,7 +3289,11 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     const seq = ++h1Seq;
     h1Progress(0, 1, '1H 종목 목록 불러오는 중...');
     renderH1();
-    const btcPromise = fetchJSON(API_BASE + '/candles?productType=USDT-FUTURES&symbol=BTCUSDT&granularity=1H&limit=250', 8000).catch(() => null);
+    // BTCUSDT 1D·4H·1H 캔들 병렬 조회 (실패해도 스캔은 계속)
+    const btcMtfPromises = {};
+    ['1D', '4H', '1H'].forEach((g) => {
+      btcMtfPromises[g] = fetchJSON(API_BASE + '/candles?productType=USDT-FUTURES&symbol=BTCUSDT&granularity=' + g + '&limit=250', 8000).catch(() => null);
+    });
     try {
       const tk = await fetchJSON(API_BASE + '/tickers?productType=USDT-FUTURES', 9000);
       const allTickers = tk.data || [];
@@ -3156,24 +3319,36 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
       }
       let btcInfo = null;
       try {
-        const bj = await btcPromise;
-        const bBars = parseCandles((bj && bj.data) || []);
-        const bClosed = [];
-        for (let i = 0; i < bBars.length; i++) if (bBars[i].ts + H1_SLOT_MS <= nowMs) bClosed.push(bBars[i]);
-        if (bClosed.length >= 50) {
-          const bCloses = bClosed.map((b) => b.c);
-          const be20 = emaSeries(bCloses, 20);
-          const be50 = emaSeries(bCloses, 50);
-          const bi = bClosed.length - 1;
-          const e20v = be20[bi], e50v = be50[bi];
-          const refP = btcLast > 0 ? btcLast : bClosed[bi].c;
-          btcInfo = {
-            dir: e20v >= e50v ? 'up' : 'down',
-            ema20: roundTo(e20v, 2), ema50: roundTo(e50v, 2),
-            close: bClosed[bi].c, last: btcLast || null, ts: bClosed[bi].ts,
-            gap_pct: roundTo(e50v > 0 ? (e20v / e50v - 1) * 100 : 0, 2),
-            px_vs_ema20: roundTo(e20v > 0 ? (refP / e20v - 1) * 100 : 0, 2)
-          };
+        const mtf = {};
+        const gms = { '1D': 86400000, '4H': 14400000, '1H': H1_SLOT_MS };
+        for (let gi = 0; gi < 3; gi++) {
+          const g = ['1D', '4H', '1H'][gi];
+          try {
+            const bj = await btcMtfPromises[g];
+            const bBars = parseCandles((bj && bj.data) || []);
+            const gslot = gms[g];
+            const bClosed = [];
+            for (let i = 0; i < bBars.length; i++) if (bBars[i].ts + gslot <= nowMs) bClosed.push(bBars[i]);
+            if (bClosed.length < 50) continue;
+            const bCloses = bClosed.map((b) => b.c);
+            const be20 = emaSeries(bCloses, 20);
+            const be50 = emaSeries(bCloses, 50);
+            const bi = bClosed.length - 1;
+            const e20v = be20[bi], e50v = be50[bi];
+            const refP = (g === '1H' && btcLast > 0) ? btcLast : bClosed[bi].c;
+            mtf[g] = {
+              tf: g,
+              dir: e20v >= e50v ? 'up' : 'down',
+              ema20: roundTo(e20v, 2), ema50: roundTo(e50v, 2),
+              close: bClosed[bi].c, last: (g === '1H' && btcLast > 0) ? btcLast : null, ts: bClosed[bi].ts,
+              bars: bClosed.length,
+              gap_pct: roundTo(e50v > 0 ? (e20v / e50v - 1) * 100 : 0, 2),
+              px_vs_ema20: roundTo(e20v > 0 ? (refP / e20v - 1) * 100 : 0, 2)
+            };
+          } catch (e) {}
+        }
+        if (mtf['1H'] || mtf['4H'] || mtf['1D']) {
+          btcInfo = Object.assign({ dir: null }, mtf['1H'] || {}, { mtf: mtf });
         }
       } catch (e) {}
       let done = 0;
@@ -3253,7 +3428,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
       signals.sort((a, b2) => ((a.kind === 'pullback' ? 0 : 1) - (b2.kind === 'pullback' ? 0 : 1)) || ((b2.qv_m || 0) - (a.qv_m || 0)));
       waiting.sort((a, b2) => Math.abs(a.dist) - Math.abs(b2.dist));
       const payload = {
-        v: 2, slot: maxTs, range: fmtH1Range(maxTs), at: Date.now(),
+        v: 3, slot: maxTs, range: fmtH1Range(maxTs), at: Date.now(),
         scanned: scanned, total_cands: total, errs: errs,
         btc: btcInfo,
         signals: signals, waiting: waiting.slice(0, 60)
@@ -3273,7 +3448,7 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
   function ensureH1() {
     if (!h1Data) h1Data = loadH1Cache();
     const slot = latestClosed1HSlot(Date.now());
-    if (h1Data && h1Data.slot === slot && h1Data.v === 2) { renderH1(); return; }
+    if (h1Data && h1Data.slot === slot && h1Data.v === 3) { renderH1(); return; }
     if (h1Loading) { renderH1(); return; }
     if (h1Err && (Date.now() - h1LastAttempt) < 30000) { renderH1(); return; }
     runH1Scan();
@@ -3730,6 +3905,13 @@ body.tab-h1 #mainCard, body.tab-h1 #repeatCard, body.tab-h1 #kpiCard, body.tab-h
     renderH1();
     if (filter === 'h1' && !h1Data) ensureH1();
   });
+  $('h1BtcAll3Btn').addEventListener('click', () => {
+    h1BtcAll3 = !h1BtcAll3;
+    lsSet(LS.H1_BTC_ALL3, h1BtcAll3 ? '1' : '0');
+    renderH1();
+    if (filter === 'h1' && !h1Data) ensureH1();
+  });
+  $('btcViewBtn').addEventListener('click', toggleBtcView);
 
   document.querySelectorAll('#filterStrip .chip').forEach((btn) => {
     btn.addEventListener('click', () => {
